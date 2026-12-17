@@ -19,7 +19,7 @@ Use Dexter-1 first for mouse work. Use raw `click`, `drag`, `move`, or `scroll` 
 
 ## Prompting
 
-Start each instruction with the action, such as `Click`, `Hold`, `Double-click`, `Right-click`, `Drag`, or `Scroll`. Name the target by its visible text in double quotes, followed by its kind and location. Write instructions without a final period. Write `Click` for a left click and never `Left-click`, because the model reads `Left-click` as a right click.
+Start each instruction with the action, such as `Click`, `Hold`, `Double-click`, `Right-click`, `Drag`, or `Scroll`. Name the target by its visible text in double quotes, followed by its kind and location. Write instructions without a final period. Write `Click` for a left click and never `Left-click`.
 
 For example: `Click the "Apply" button in the "Filters" panel`.
 
