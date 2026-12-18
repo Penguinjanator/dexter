@@ -63,6 +63,7 @@ from vla_client.session import (
     ThinSession,
     View,
     read_detail,
+    visible_part,
 )
 from vla_client.session import KeyRefused as ServerKeyRefused
 from vla_protocol import Rect
@@ -339,7 +340,7 @@ class DexterSession:
         windows = self.windows()
         for window in windows:
             if window.id == view:
-                return window.rect
+                return visible_part(window.rect, self.displays()[0])
         listed = "; ".join(f"{window.id}: {window.label}" for window in windows)
         raise Refused(f"window {view} is not visible; visible windows: {listed}")
 

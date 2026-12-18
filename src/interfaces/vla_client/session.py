@@ -1504,6 +1504,18 @@ class Link:
     warmed: set[tuple[int, int]] = field(default_factory=set)
 
 
+def visible_part(window: Rect, display: Rect) -> Rect:
+    x = max(window.x, display.x)
+    y = max(window.y, display.y)
+    w = min(window.x + window.w, display.x + display.w) - x
+    h = min(window.y + window.h, display.y + display.h) - y
+    if w <= 0 or h <= 0:
+        raise Refused(
+            f"the window {window.w}x{window.h} at ({window.x}, {window.y}) is not on the display {display.w}x{display.h} at ({display.x}, {display.y})"
+        )
+    return Rect(x, y, w, h)
+
+
 def require_inside(rect: Rect, display: Rect) -> Rect:
     inside = (
         rect.w > 0
@@ -1767,7 +1779,7 @@ class ThinSession:
         rects: list[Rect] = []
         for window in sizeable(list(self.desktop.list_windows())):
             try:
-                rect = require_inside(window.rect, display)
+                rect = visible_part(window.rect, display)
             except Refused as refused:
                 log.warning("the window %s is not warmed up: %s", window.id, refused)
                 continue
@@ -1800,7 +1812,7 @@ class ThinSession:
             return require_inside(view, display)
         for window in self.desktop.list_windows():
             if window.id == view:
-                return require_inside(window.rect, display)
+                return visible_part(window.rect, display)
         listed = "; ".join(f"{window.id}: {window.label}" for window in self.desktop.list_windows())
         raise Refused(f"window {view} is not visible; visible windows: {listed}")
 

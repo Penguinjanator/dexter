@@ -844,6 +844,15 @@ def test_displays_windows_and_frames_come_from_the_adapter_desktop(
         frame.point(0, 0)
 
 
+def test_a_frame_of_a_window_partly_off_the_display_shows_its_visible_part(thin_factory, local_address, ready):
+    editor = WindowInfo(8, "Editor", "", Rect(DISPLAY.x - 50, 40, 500, 300))
+    session = open_session(FakeAdapter(desktop=FakeDesktop(windows=(editor,))), local_address)
+    try:
+        assert session.frame(8).rect == Rect(DISPLAY.x, 40, 450, 300)
+    finally:
+        session.close()
+
+
 def test_a_frame_has_no_image_limits_unless_the_caller_gives_them(thin_factory, local_address, ready):
     adapter = FakeAdapter(desktop=FakeDesktop(windows=(NOTES,)))
     session = open_session(adapter, local_address)
