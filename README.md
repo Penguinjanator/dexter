@@ -75,7 +75,7 @@ The simplest way is to ask your agent to click something. In the setup form that
 
 Alternatively, run the server with this command:
 ```
-cd server
+cd src/server
 uv sync
 uv run dexter-server serve --host 127.0.0.1 --port 8765 --device mlx
 ```
@@ -94,7 +94,7 @@ runpodctl pod create --gpu-id "NVIDIA GeForce RTX 4090" --image runpod/pytorch:1
 Then on the pod:
 ```
 git clone https://github.com/Steelman-Labs/dexter
-cd dexter/server
+cd dexter/src/server
 uv sync
 uv run dexter-server serve --host 0.0.0.0 --port 8765 --device cuda:0
 ```
@@ -107,12 +107,23 @@ Important: make sure to expose a TCP port over the usual HTTP.
 
 The pytorch server also runs on Windows with an NVIDIA GPU. On Windows, `uv sync` takes torch and torchvision with CUDA 12.8 from the PyTorch index:
 ```
-cd server
+cd src/server
 uv sync
 uv run dexter-server serve --host 127.0.0.1 --port 8765 --device cuda:0
 ```
 
 The setup form of the plugin can also install and run this server for you on Windows, Linux and Mac.
+
+### Model settings
+
+The server reads the model's name, play numbers and step status thresholds from `model_settings.json`, which comes with the model from Hugging Face. A step ends when the model's complete or impossible probability reaches its threshold.
+
+To serve other numbers, copy that file, edit it and pass it with `--settings` or the `DEXTER_MODEL_SETTINGS` variable:
+```
+uv run dexter-server serve --host 127.0.0.1 --port 8765 --device mlx --settings my_settings.json
+```
+
+The server refuses a file with a missing or unknown key and logs the numbers it serves at start.
 
 ## Using Dexter in your own harness
 
