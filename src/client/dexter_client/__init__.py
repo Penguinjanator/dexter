@@ -153,7 +153,6 @@ __all__ = [
     "UserTookControl",
     "Wait",
     "check_hosted_key",
-    "hosted_models",
     "connect",
     "discover",
     "open_session",

@@ -57,7 +57,7 @@ class HostedApi:
             ModelInfo("dexter-2", False, 1, ModelState.COLD, None),
         ]
 
-    def models(self, url: str, key: str) -> list[ModelInfo]:
+    def models(self, address: ServerAddress) -> list[ModelInfo]:
         return self.catalog
 
     def check(self, url: str, key: str) -> None:

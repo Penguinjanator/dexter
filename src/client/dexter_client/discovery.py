@@ -13,7 +13,7 @@ DEFAULT_LOCAL_URL = "ws://127.0.0.1:8765/ws"
 
 Probe = Callable[[str, str | None], ProbeResult]
 CheckHostedKey = Callable[[str, str], None]
-ListModels = Callable[[str, str], list[ModelInfo]]
+ListModels = Callable[[ServerAddress], list[ModelInfo]]
 ReplaceKey = Callable[["KeyRefusal"], str | None]
 
 
@@ -63,13 +63,6 @@ def hosted_models(address: ServerAddress, *, transport: httpx.BaseTransport | No
 def check_hosted_key(url: str, key: str, *, transport: httpx.BaseTransport | None = None) -> None:
     try:
         HostedApi(url, key, transport).models()
-    except ServerKeyRefused as error:
-        raise key_refused(error) from error
-
-
-def hosted_models(url: str, key: str, *, transport: httpx.BaseTransport | None = None) -> list[ModelInfo]:
-    try:
-        return HostedApi(url, key, transport).models()
     except ServerKeyRefused as error:
         raise key_refused(error) from error
 

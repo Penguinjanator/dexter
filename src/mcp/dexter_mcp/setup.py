@@ -107,7 +107,7 @@ class SetupFlow:
     async def hosted(self) -> Selection:
         key = await self.ask_key(HOSTED_KEY_TEXT, None)
         address = await self.verified(HOSTED_URL, key)
-        models = await anyio.to_thread.run_sync(lambda: self.list_models(HOSTED_URL, address.key))
+        models = await anyio.to_thread.run_sync(lambda: self.list_models(address))
         model = await self.ask_model(models)
         return Selection(replace(address, model=model), runs_here=False)
 
