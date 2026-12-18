@@ -1,5 +1,5 @@
 import base64
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 
 from dexter_client import (
     Action,
@@ -30,7 +30,7 @@ from dexter_client import (
     Wait,
 )
 from dexter_client.actions import DEFAULT_POINTER_TIMEOUT_S
-from dexter_client.errors import pointer_outcome, screen_place
+from dexter_client.errors import frame_place, pointer_outcome
 from dexter_mcp.config import (
     IMAGE_MAX_SIDE,
     IMAGE_MAX_TOKENS,
@@ -40,7 +40,7 @@ from dexter_mcp.config import (
     TOOK_CONTROL_TEXT,
 )
 from mcp import types
-from vla_client.screen import ScreenPoint, WindowInfo
+from vla_client.screen import WindowInfo
 from vla_client.session import LIVE_PHASES, EndRule, Phase, PointerEnd, Refused, SessionState
 from vla_protocol import Rect
 
@@ -73,18 +73,6 @@ def news_line(state: SessionState) -> str:
     if state.model is None:
         return "session ready, model not named by this server"
     return f"session ready, model {state.model}"
-
-
-def frame_place(frame: Frame | None) -> Callable[[ScreenPoint], str]:
-    def place(point: ScreenPoint) -> str:
-        if frame is None:
-            return screen_place(point)
-        if not frame.covers(point):
-            return f"{screen_place(point)}, outside this frame"
-        x, y = frame.pixel(point)
-        return f"pixel ({x}, {y}) of this frame"
-
-    return place
 
 
 def pointer_line(end: PointerEnd, frame: Frame | None) -> str:
