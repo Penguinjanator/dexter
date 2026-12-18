@@ -148,12 +148,18 @@ Action kinds:
 - pointer: the VLA model plays one short instruction until the first button release or timeout_s. Use it for clicks,
 drags and scrolls on targets you name by their visible text. One target per instruction works best. A pointer action
 with end "status" plays until the model says its task is complete or impossible, so it can hold up to about 3 targets.
+Its result names each press and scroll the model made, in pixels of the frame. A pointer action fails and holds the
+batch when the model says impossible, when it ends with no press and no scroll, or when it times out with a button
+held. With end "status", every timeout fails. Set needs_input false for a hover, which never presses. A press outside
+the pointer's view fails the action before it reaches the screen.
 - click, drag, move, scroll: raw mouse input at x and y, which are pixels of the frame in the last result you got. Use
 the pointer first. Use raw actions only for a target where a pointer action failed. click takes button left or right
 and count 1 to 3. scroll takes notches, and negative notches scroll down.
 - type: types text into the app in front.
-- key: presses keys together, such as ["cmd", "a"] for a shortcut or ["enter"] for one key.
-- wait: holds the batch for some seconds, such as while a page loads.
+- key: presses keys together, such as ["cmd", "a"] for a shortcut or ["enter"] for one key. An unknown key name
+refuses the whole act, and none of it plays.
+- wait: holds the batch for some seconds, such as while a page loads. With still_s it ends early once the screen has
+changed and then stayed still for that many seconds. It never runs longer than seconds.
 
 act returns at the first action that ends, or after wait_s. Then call act with no actions again and again until the
 queue is empty. Each result brings the result of each action that ended, what plays, the queue and the newest frame.
