@@ -95,6 +95,10 @@ class FakeDesktop:
                 raise ValueError(f"cannot type {character!r} at position {index}")
             self.events.append(("type", character))
 
+    def require_keys(self, keys: Sequence[str]) -> None:
+        if not keys or not all(keys):
+            raise ValueError(f"unknown key in {list(keys)!r}")
+
     def press_keys(self, keys: Sequence[str], stopped: Event) -> None:
         pressed: list[str] = []
         try:
