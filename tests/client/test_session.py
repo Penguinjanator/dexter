@@ -516,6 +516,17 @@ def test_stop_cancels_the_active_action_discards_the_queue_and_keeps_the_session
     opened.stop()
 
 
+def test_a_paused_session_plays_a_batch_only_after_resume(opened, thin_factory):
+    thin = thin_factory.made[0]
+    opened.pause("the user typing")
+    batch = opened.submit([Type("a")])
+    assert opened.report(0.2).paused_for == ("the user typing",)
+    assert not [call for call in thin.calls if call.startswith("type:")]
+    opened.resume("the user typing")
+    assert waited(batch).status is BatchStatus.COMPLETE
+    assert "type:a" in thin.calls
+
+
 def test_a_report_lists_the_state_the_queue_and_the_events_without_a_screenshot(opened, thin_factory):
     thin = thin_factory.made[0]
     thin.block_play = True

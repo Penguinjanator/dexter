@@ -235,7 +235,8 @@ def build_content(
         lines.append(f"playing: {shown_step(report.active.step, main_display)} for {report.active.seconds:.1f} s")
     lines += [f"queued: {shown_step(steps[step_id], main_display)}" for step_id in report.pending]
     if report.held is not None and report.state.phase in LIVE_PHASES:
-        held = f"{report.held.id} {error_line(report.held.error, frame)}"
+        times = f", failed {report.held.failures} times" if report.held.failures > 1 else ""
+        held = f"{report.held.id} {error_line(report.held.error, frame)}{times}"
         lines.append(f"held: {held}. The next act with actions or remove plays on from the head of the queue.")
     lines += frame_lines(frame, frame_error)
     if extra is not None:

@@ -624,3 +624,78 @@ def test_a_wait_step_has_no_pause_after_it(thin, settling):
     result = waited(batch, timeout_s=5.0)
 
     assert result.status is BatchStatus.COMPLETE
+
+
+def test_a_pause_lets_the_playing_step_end_and_starts_no_other_until_resumed(thin, player):
+    made, _ = player
+    batch = made.submit([Wait(0.3), Type("b")])
+    assert wait_until(lambda: made.take_report(thin.state()).active is not None)
+    made.pause("the user typing")
+    assert wait_until(lambda: [r.id for r in batch.progress().results] == ["s1"])
+    time.sleep(0.2)
+    assert typed(thin) == []
+    report = made.take_report(thin.state())
+    assert report.paused_for == ("the user typing",)
+    assert report.pending == ("s2",)
+    assert made.active() is False
+    made.resume("the user typing")
+    assert waited(batch).status is BatchStatus.COMPLETE
+    assert typed(thin) == ["type:b"]
+    assert made.take_report(thin.state()).paused_for == ()
+
+
+def test_a_batch_plays_only_when_every_pause_reason_is_resumed(thin, player):
+    made, _ = player
+    made.pause("the user typing")
+    made.pause("a question")
+    made.pause("a question")
+    batch = made.submit([Type("a")])
+    made.resume("a question")
+    time.sleep(0.2)
+    assert typed(thin) == []
+    assert made.take_report(thin.state()).paused_for == ("the user typing",)
+    made.resume("the user typing")
+    assert waited(batch).status is BatchStatus.COMPLETE
+    assert typed(thin) == ["type:a"]
+
+
+def test_a_stop_during_a_pause_drops_the_queue_and_the_pause_stays(thin, player):
+    made, _ = player
+    made.pause("a question")
+    batch = made.submit([Type("a"), Type("b")])
+    batch.edit(Change(), stop=True)
+    final = waited(batch)
+    assert final.status is BatchStatus.STOPPED
+    assert [step.id for step in final.pending] == ["s1", "s2"]
+    assert made.take_report(thin.state()).paused_for == ("a question",)
+    assert typed(thin) == []
+
+
+@pytest.mark.parametrize("reason", ["", "  ", None, 3])
+def test_a_pause_reason_must_be_a_non_empty_string(player, reason):
+    made, _ = player
+    with pytest.raises(ValueError, match="pause reason"):
+        made.pause(reason)
+    with pytest.raises(ValueError, match="pause reason"):
+        made.resume(reason)
+
+
+def test_a_step_result_counts_how_often_that_id_failed(thin, player):
+    thin.ready()
+    thin.pointer_error = RuntimeError("no answer")
+    made, _ = player
+    batch = made.submit([Pointer("Click", 1, id="p"), Type("later")])
+    assert waited(batch).held.failures == 1
+    batch.edit(Change(set=(Pointer("Click", 1, id="p"),)))
+    assert wait_until(lambda: len(batch.progress().results) == 2)
+    assert batch.progress().held.failures == 2
+    thin.pointer_error = None
+    batch.edit(Change(set=(Pointer("Click", 1, id="p"),)))
+    final = waited(batch)
+    assert final.status is BatchStatus.COMPLETE
+    assert [(r.id, r.status, r.failures) for r in final.results] == [
+        ("p", StepStatus.FAILED, 1),
+        ("p", StepStatus.FAILED, 2),
+        ("p", StepStatus.DONE, 2),
+        ("s2", StepStatus.DONE, 0),
+    ]

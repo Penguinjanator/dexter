@@ -20,7 +20,7 @@ def frame() -> Frame:
 
 
 def report_of(result: StepResult) -> Report:
-    return Report(SessionState(Phase.READY), (StepEnded(result, held=result.status is StepStatus.FAILED),), None, (), None)
+    return Report(SessionState(Phase.READY), (StepEnded(result, held=result.status is StepStatus.FAILED),), None, (), None, ())
 
 
 def pointer_step() -> Step:
@@ -33,7 +33,7 @@ def end_with(*presses: Press, scrolls: tuple[WheelTurn, ...] = ()) -> PointerEnd
 
 def test_a_press_inside_the_frame_is_named_by_its_pixel():
     end = end_with(Press(ScreenPoint(400, 250), MouseButton.LEFT), scrolls=(WheelTurn(ScreenPoint(100, 50), -3),))
-    text = text_of(build_content(report_of(StepResult(pointer_step(), StepStatus.DONE, end, None)), {}, DISPLAY, frame(), None))
+    text = text_of(build_content(report_of(StepResult(pointer_step(), StepStatus.DONE, end, None, 0)), {}, DISPLAY, frame(), None))
     assert (
         "news: s1 pointer instruction='Click Save' view=1: released after 1.25 s, left press at pixel (150, 100) of "
         "this frame, 3 scroll ticks down at pixel (0, 0) of this frame"
@@ -42,7 +42,7 @@ def test_a_press_inside_the_frame_is_named_by_its_pixel():
 
 def test_a_press_outside_the_frame_and_a_press_with_no_frame_are_named_by_their_screen_point():
     end = end_with(Press(ScreenPoint(20, 30), MouseButton.RIGHT))
-    result = StepResult(pointer_step(), StepStatus.DONE, end, None)
+    result = StepResult(pointer_step(), StepStatus.DONE, end, None, 0)
     outside = text_of(build_content(report_of(result), {}, DISPLAY, frame(), None))
     assert "right press at screen point (20, 30), outside this frame" in outside
     unseen = text_of(build_content(report_of(result), {}, DISPLAY, None, "the capture failed"))
@@ -52,8 +52,8 @@ def test_a_press_outside_the_frame_and_a_press_with_no_frame_are_named_by_their_
 
 def test_a_failed_pointer_shows_what_the_model_did_and_where_the_batch_holds():
     end = PointerEnd(PointerHow.IMPOSSIBLE, 2.0, (Press(ScreenPoint(400, 250), MouseButton.LEFT),), (), 1)
-    failed = StepResult(pointer_step(), StepStatus.FAILED, None, PointerFailed(end))
-    report = Report(SessionState(Phase.READY), (StepEnded(failed, held=True),), None, (), failed)
+    failed = StepResult(pointer_step(), StepStatus.FAILED, None, PointerFailed(end), 1)
+    report = Report(SessionState(Phase.READY), (StepEnded(failed, held=True),), None, (), failed, ())
     text = text_of(build_content(report, {}, DISPLAY, frame(), None))
     shown = "failed, the pointer did not do its job: impossible after 2 s, left press at pixel (150, 100) of this frame"
     assert f"{shown}; the batch is held at s1" in text

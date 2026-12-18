@@ -459,13 +459,22 @@ def test_the_news_of_a_session_that_ended_between_acts_comes_with_the_refusal(to
 
 def test_a_session_that_ended_shows_no_hold():
     step = Step("s1", Click(ScreenPoint(1, 1), id="s1"))
-    held = StepResult(step, StepStatus.FAILED, None, RuntimeError("x"))
+    held = StepResult(step, StepStatus.FAILED, None, RuntimeError("x"), 1)
     steps = {"s1": step}
-    ended = Report(SessionState(Phase.FAILED, "screen capture lost: x"), (), None, ("s1",), held)
+    ended = Report(SessionState(Phase.FAILED, "screen capture lost: x"), (), None, ("s1",), held, ())
     assert "held:" not in text_of(build_content(ended, steps, DISPLAY, None, None))
-    live = Report(SessionState(Phase.READY), (), None, ("s1",), held)
+    live = Report(SessionState(Phase.READY), (), None, ("s1",), held, ())
     assert "held: s1 failed: x" in text_of(build_content(live, steps, DISPLAY, None, None))
     assert "queued: s1 click left at screen point (1, 1)" in text_of(build_content(live, steps, DISPLAY, None, None))
+
+
+def test_a_held_step_that_failed_more_than_once_says_how_often():
+    step = Step("s1", Click(ScreenPoint(1, 1), id="s1"))
+    steps = {"s1": step}
+    once = Report(SessionState(Phase.READY), (), None, ("s1",), StepResult(step, StepStatus.FAILED, None, RuntimeError("x"), 1), ())
+    thrice = Report(SessionState(Phase.READY), (), None, ("s1",), StepResult(step, StepStatus.FAILED, None, RuntimeError("x"), 3), ())
+    assert "held: s1 failed: x. The next act" in text_of(build_content(once, steps, DISPLAY, None, None))
+    assert "held: s1 failed: x, failed 3 times. The next act" in text_of(build_content(thrice, steps, DISPLAY, None, None))
 
 
 @pytest.mark.parametrize(
@@ -483,7 +492,7 @@ def test_a_session_that_ended_shows_no_hold():
     ],
 )
 def test_a_takeover_and_a_lost_mouse_watch_end_the_session_with_the_same_advice(error, line):
-    report = Report(SessionState(Phase.CLOSED), (Ended(error),), None, (), None)
+    report = Report(SessionState(Phase.CLOSED), (Ended(error),), None, (), None, ())
     text = text_of(build_content(report, {}, DISPLAY, None, None))
     assert f"news: {line}" in text
     assert "Then call close, and the next act opens a new session" in text

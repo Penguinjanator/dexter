@@ -360,6 +360,12 @@ class DexterSession:
             return
         self.require_started().player.cancel(STOP_WITHIN_S)
 
+    def pause(self, reason: str) -> None:
+        self.require_started().player.pause(reason)
+
+    def resume(self, reason: str) -> None:
+        self.require_started().player.resume(reason)
+
     def keepalive(self) -> None:
         if self.live() and self.thin is not None:
             self.thin.keepalive()

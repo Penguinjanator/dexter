@@ -41,6 +41,11 @@ def can_begin(step: Step, state: SessionState) -> bool:
     return not isinstance(step.action, Pointer)
 
 
+def require_reason(reason: object) -> None:
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError(f"a pause reason must be a non-empty string, got {reason!r}")
+
+
 def require_wait(wait_s: float) -> None:
     if not 0 <= wait_s <= MAX_WAIT_S:
         raise ValueError(f"wait_s must be between 0 and {MAX_WAIT_S:g}")
@@ -145,6 +150,8 @@ class Player:
         self.started = 0.0
         self.stopped = threading.Event()
         self.held: StepResult | None = None
+        self.failures: dict[str, int] = {}
+        self.pauses: set[str] = set()
         self.halt_error: Exception | None = None
         self.ended_pending: Exception | None = None
         self.quit = False
@@ -216,6 +223,18 @@ class Player:
                 self.held = None
             self.cond.notify_all()
             return EditResult(tuple(self.queue), tuple(refused))
+
+    def pause(self, reason: str) -> None:
+        require_reason(reason)
+        with self.cond:
+            self.pauses.add(reason)
+            self.cond.notify_all()
+
+    def resume(self, reason: str) -> None:
+        require_reason(reason)
+        with self.cond:
+            self.pauses.discard(reason)
+            self.cond.notify_all()
 
     def cancel(self, within_s: float) -> None:
         with self.cond:
@@ -310,7 +329,8 @@ class Player:
             self.observe_state()
             events = tuple(self.events)
             del self.events[: len(events)]
-            return Report(state, events, self.active_now(), tuple(step.id for step in self.queue), self.held)
+            pending = tuple(step.id for step in self.queue)
+            return Report(state, events, self.active_now(), pending, self.held, tuple(sorted(self.pauses)))
 
     def pointers_played(self) -> int:
         with self.cond:
@@ -335,7 +355,12 @@ class Player:
     def active_locked(self) -> bool:
         if self.playing is not None:
             return True
-        return bool(self.queue) and self.held is None and can_begin(self.queue[0], self.seen)
+        return self.may_begin()
+
+    def may_begin(self) -> bool:
+        if not self.queue or self.held is not None or self.pauses or self.halt_error is not None:
+            return False
+        return can_begin(self.queue[0], self.seen)
 
     def active_now(self) -> ActiveStep | None:
         if self.playing is None:
@@ -375,7 +400,7 @@ class Player:
                 if self.ended_pending is not None:
                     error, self.ended_pending = self.ended_pending, None
                     return error
-                if self.queue and self.held is None and self.halt_error is None and can_begin(self.queue[0], self.seen):
+                if self.may_begin():
                     return self.begin(self.queue.pop(0))
                 self.cond.wait(PLAYER_POLL_S)
         return None
@@ -412,7 +437,9 @@ class Player:
                 status = StepStatus.STOPPED
             else:
                 status = StepStatus.FAILED
-            result = StepResult(step, status, value, error)
+            if status is StepStatus.FAILED:
+                self.failures[step.id] = self.failures.get(step.id, 0) + 1
+            result = StepResult(step, status, value, error, self.failures.get(step.id, 0))
             self.results.append(result)
             if fatal:
                 self.halt_locked(error)
