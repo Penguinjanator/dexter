@@ -7,6 +7,7 @@ from vla_client.session import PointerEnd, SessionState
 
 if TYPE_CHECKING:
     from dexter_client.adapter import Holder
+    from dexter_client.frame import Frame
     from dexter_client.permissions import Permission
 
 __all__ = [
@@ -116,6 +117,18 @@ class UserTookControl(SessionEnded):
 
 def screen_place(point: ScreenPoint) -> str:
     return f"screen point ({point.x}, {point.y})"
+
+
+def frame_place(frame: "Frame | None") -> Callable[[ScreenPoint], str]:
+    def place(point: ScreenPoint) -> str:
+        if frame is None:
+            return screen_place(point)
+        if not frame.covers(point):
+            return f"{screen_place(point)}, outside this frame"
+        x, y = frame.pixel(point)
+        return f"pixel ({x}, {y}) of this frame"
+
+    return place
 
 
 def pointer_input(end: PointerEnd, place: Callable[[ScreenPoint], str] = screen_place) -> str:

@@ -189,9 +189,15 @@ class KeySpec(StepSpec):
 class WaitSpec(StepSpec):
     tool: Literal["wait"] = Field(description="Hold the batch for some seconds.")
     seconds: float = Field(ge=0, le=MAX_WAIT_S)
+    still_s: float | None = Field(
+        default=None,
+        gt=0,
+        le=MAX_WAIT_S,
+        description="End the wait once the screen has changed and then stayed still this many seconds.",
+    )
 
     def action(self, pixels: Pixels, main_display: Rect) -> Action:
-        return Wait(self.seconds, id=self.id)
+        return Wait(self.seconds, still_s=self.still_s, id=self.id)
 
 
 ActionSpec = Annotated[

@@ -28,6 +28,7 @@ class FakeThin:
         self.play_started = threading.Event()
         self.block_play = False
         self.end_rules: list[EndRule] = []
+        self.traces: list = []
         self.ends_with = PointerHow.RELEASED
         self.end_presses = (Press(ScreenPoint(40, 50), MouseButton.LEFT),)
         self.end_scrolls: tuple[WheelTurn, ...] = ()
@@ -73,8 +74,18 @@ class FakeThin:
             return self.current
 
     def play_pointer(
-        self, instruction, view, timeout_s, stopped, end_rule=EndRule.RELEASE, idle_s=None, timeout_retries=0, idle_replays=0
+        self,
+        instruction,
+        view,
+        timeout_s,
+        stopped,
+        end_rule=EndRule.RELEASE,
+        idle_s=None,
+        timeout_retries=0,
+        idle_replays=0,
+        trace=None,
     ) -> PointerEnd:
+        self.traces.append(trace)
         self.end_rules.append(end_rule)
         self.tries_rules.append((idle_s, timeout_retries, idle_replays))
         if self.state().phase is not Phase.READY:

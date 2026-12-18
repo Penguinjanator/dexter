@@ -14,13 +14,14 @@ from tests.interfaces.protocol_fakes import (
     wait_until,
 )
 from tests.interfaces.test_session import ready
-from vla_client.screen import MouseButton, ScreenPoint
+from vla_client.screen import MouseButton, ScreenPoint, WindowInfo
 from vla_client.session import (
     ActionFailed,
     EndRule,
     PointerEnd,
     PointerHow,
     Press,
+    Refused,
     StepPlayer,
     WheelTurn,
 )
@@ -229,3 +230,18 @@ def test_a_scroll_on_the_release_rule_plays_until_its_timeout_and_reports_its_sc
         end = session.play_pointer("Scroll down until Total shows", None, 0.6, threading.Event(), idle_s=0.3)
     assert (end.how, end.presses, end.tries) == (PointerHow.TIMED_OUT, (), 1)
     assert sum(turn.ticks for turn in end.scrolls) < 0
+
+
+def test_a_window_partly_off_the_display_is_seen_by_its_visible_part(session_on):
+    window = WindowInfo(7, "Editor", "Draft", Rect(-50, 40, 500, 300))
+    with FakeSessionServer() as server:
+        session = ready(session_on(ready_api(server.url), FakeDesktop(windows=(window,))))
+        assert session.resolve_view(7) == Rect(0, 40, 450, 300)
+
+
+def test_a_window_wholly_off_the_display_is_refused(session_on):
+    window = WindowInfo(7, "Editor", "Draft", Rect(-900, 40, 500, 300))
+    with FakeSessionServer() as server:
+        session = ready(session_on(ready_api(server.url), FakeDesktop(windows=(window,))))
+        with pytest.raises(Refused, match="is not on the display"):
+            session.resolve_view(7)
