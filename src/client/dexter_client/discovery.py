@@ -51,6 +51,15 @@ def discover(url: str, key: str | None = None, *, probe: Probe = probe_server) -
     return Discovery(url, result.outcome, result.detail)
 
 
+def hosted_models(address: ServerAddress, *, transport: httpx.BaseTransport | None = None) -> list[ModelInfo]:
+    if not address.hosted:
+        raise ValueError(f"{address.url} is not a hosted address")
+    try:
+        return HostedApi(address.url, str(address.key), transport).models()
+    except ServerKeyRefused as error:
+        raise key_refused(error) from error
+
+
 def check_hosted_key(url: str, key: str, *, transport: httpx.BaseTransport | None = None) -> None:
     try:
         HostedApi(url, key, transport).models()

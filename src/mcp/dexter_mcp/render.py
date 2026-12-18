@@ -1,5 +1,5 @@
 import base64
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 
 from dexter_client import (
     Action,
@@ -30,7 +30,7 @@ from dexter_client import (
     Wait,
 )
 from dexter_client.actions import DEFAULT_POINTER_TIMEOUT_S
-from dexter_client.errors import pointer_outcome, screen_place
+from dexter_client.errors import frame_place, pointer_outcome
 from dexter_mcp.config import (
     IMAGE_MAX_SIDE,
     IMAGE_MAX_TOKENS,
@@ -40,7 +40,7 @@ from dexter_mcp.config import (
     TOOK_CONTROL_TEXT,
 )
 from mcp import types
-from vla_client.screen import ScreenPoint, WindowInfo
+from vla_client.screen import WindowInfo
 from vla_client.session import LIVE_PHASES, EndRule, Phase, PointerEnd, Refused, SessionState
 from vla_protocol import Rect
 
@@ -75,18 +75,6 @@ def news_line(state: SessionState) -> str:
     return f"session ready, model {state.model}"
 
 
-def frame_place(frame: Frame | None) -> Callable[[ScreenPoint], str]:
-    def place(point: ScreenPoint) -> str:
-        if frame is None:
-            return screen_place(point)
-        if not frame.covers(point):
-            return f"{screen_place(point)}, outside this frame"
-        x, y = frame.pixel(point)
-        return f"pixel ({x}, {y}) of this frame"
-
-    return place
-
-
 def pointer_line(end: PointerEnd, frame: Frame | None) -> str:
     return pointer_outcome(end, frame_place(frame))
 
@@ -109,6 +97,11 @@ def shown_click(action: Click) -> str:
     return f"click {action.button}{times} at screen point ({action.at.x}, {action.at.y})"
 
 
+def shown_wait(action: Wait) -> str:
+    still = "" if action.still_s is None else f" still_s={action.still_s!r}"
+    return f"wait seconds={action.seconds!r}{still}"
+
+
 SHOWN = {
     Key: lambda action: f"key keys={list(action.keys)!r}",
     Type: lambda action: f"type text={action.text!r}",
@@ -118,7 +111,7 @@ SHOWN = {
         f"drag from screen point ({action.start.x}, {action.start.y}) to ({action.end.x}, {action.end.y})"
     ),
     Move: lambda action: f"move to screen point ({action.to.x}, {action.to.y})",
-    Wait: lambda action: f"wait seconds={action.seconds!r}",
+    Wait: shown_wait,
 }
 
 
@@ -247,7 +240,8 @@ def build_content(
         lines.append(f"playing: {shown_step(report.active.step, main_display)} for {report.active.seconds:.1f} s")
     lines += [f"queued: {shown_step(steps[step_id], main_display)}" for step_id in report.pending]
     if report.held is not None and report.state.phase in LIVE_PHASES:
-        held = f"{report.held.id} {error_line(report.held.error, frame)}"
+        times = f", failed {report.held.failures} times" if report.held.failures > 1 else ""
+        held = f"{report.held.id} {error_line(report.held.error, frame)}{times}"
         lines.append(f"held: {held}. The next act with actions or remove plays on from the head of the queue.")
     lines += frame_lines(frame, frame_error)
     if extra is not None:

@@ -157,8 +157,10 @@ the pointer's view fails the action before it reaches the screen.
 the pointer first. Use raw actions only for a target where a pointer action failed. click takes button left or right
 and count 1 to 3. scroll takes notches, and negative notches scroll down.
 - type: types text into the app in front.
-- key: presses keys together, such as ["cmd", "a"] for a shortcut or ["enter"] for one key.
-- wait: holds the batch for some seconds, such as while a page loads.
+- key: presses keys together, such as ["cmd", "a"] for a shortcut or ["enter"] for one key. An unknown key name
+refuses the whole act, and none of it plays.
+- wait: holds the batch for some seconds, such as while a page loads. With still_s it ends early once the screen has
+changed and then stayed still for that many seconds. It never runs longer than seconds.
 
 act returns at the first action that ends, or after wait_s. Then call act with no actions again and again until the
 queue is empty. Each result brings the result of each action that ended, what plays, the queue and the newest frame.
