@@ -1,6 +1,6 @@
 ---
 name: dexter-gui-vla
-description: How to prompt the Dexter-1 VLA to plan, verify and execute mouse work. Use when a task needs computer use - clicking, draging, scrolling, typing, navigating nested menus. Use when high speed and reaction times are required. 
+description: How to prompt the Dexter-1 VLA to plan, verify and execute mouse work. Use when a task needs computer use - clicking, dragging, scrolling, typing, navigating nested menus. Use when high speed and reaction times are required. 
 ---
 
 # Plan and execute desktop actions with Dexter-1
