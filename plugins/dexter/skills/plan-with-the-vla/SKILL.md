@@ -69,7 +69,7 @@ For a shop with a visible search field and filters inside menus, send this batch
 }
 ```
 
-Give each new action a unique `id` within the session. Use a `wait` action for a known loading delay between steps. It waits for the specified seconds without checking page readiness.
+Give each new action a unique `id` within the session. Use a `wait` action for a known loading delay between steps. It waits up to the given seconds. With `still_s`, it ends early once the screen has changed and then stayed still that long.
 
 Check the active app in the latest frame before sending text or keys. Click the intended window or field to focus it, then place `type` or `key` immediately after that click. A `key` action presses its keys together, such as `["cmd", "a"]` or `["enter"]`.
 
