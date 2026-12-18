@@ -722,3 +722,18 @@ def test_an_edit_with_an_unknown_key_changes_nothing(thin, player):
     assert batch.progress().status is BatchStatus.HELD
     assert [step.id for step in batch.progress().pending] == ["s2"]
     batch.edit(Change(), stop=True)
+
+
+def test_a_traced_player_refuses_an_edit_with_an_id_that_cannot_name_a_folder(thin, desktop, tmp_path):
+    made = Player(Controls(thin, desktop), SessionEnded, lambda error: None, settle_s=0, trace_dir=tmp_path)
+    try:
+        thin.ready()
+        thin.pointer_error = RuntimeError("no answer")
+        batch = made.submit([Pointer("Click", 1, id="p")])
+        waited(batch)
+        with pytest.raises(ValueError, match="cannot name a trace folder"):
+            batch.edit(Change(set=(Type("x", id="../x"),)))
+        assert batch.progress().status is BatchStatus.HELD
+        batch.edit(Change(), stop=True)
+    finally:
+        made.shutdown(5)

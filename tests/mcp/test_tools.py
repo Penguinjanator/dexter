@@ -199,6 +199,14 @@ def test_bad_arguments_are_refused(tools, thin_factory):
         act(tools, actions=[{"id": "s1", "tool": "click", "x": 1, "y": 1, "count": 4}])
 
 
+def test_an_unknown_key_name_refuses_the_whole_act_and_nothing_plays(tools, thin_factory):
+    thin = ready_session(tools, thin_factory)
+    with pytest.raises(ValueError, match="unknown key"):
+        act(tools, actions=[{"id": "s1", "tool": "type", "text": "a"}, {"id": "s2", "tool": "key", "keys": ["notakey"]}])
+    assert wait_until(lambda: False, 0.2) is False
+    assert "type:a" not in thin.calls
+
+
 def test_an_id_that_ended_is_refused_in_the_news_and_the_new_actions_still_play(tools, thin_factory):
     thin = ready_session(tools, thin_factory)
     act(tools, actions=[{"id": "s1", "tool": "type", "text": "a"}])

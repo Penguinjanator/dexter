@@ -1,4 +1,5 @@
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -31,6 +32,7 @@ from vla_client.session import ENDED_PHASES, Phase, PointerEnd, PointerHow, Sess
 log = logging.getLogger(__name__)
 
 OPENING_PHASES = (Phase.OPENING, Phase.RECONNECTING)
+TRACE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 
 ErrorFor = Callable[[SessionState], Exception]
 EndedHandler = Callable[[Exception], None]
@@ -174,6 +176,7 @@ class Player:
         if len(given) != len(set(given)):
             raise ValueError("two actions of one batch have the same id")
         self.require_known_keys(actions)
+        self.require_trace_ids(given)
         with self.cond:
             if self.halt_error is not None:
                 raise self.halt_error
@@ -205,6 +208,15 @@ class Player:
     def is_busy(self) -> bool:
         return self.batch is not None and self.snapshot(self.batch).status in (BatchStatus.RUNNING, BatchStatus.HELD)
 
+    def require_trace_ids(self, ids: Sequence[str | None]) -> None:
+        if self.trace_dir is None:
+            return
+        for step_id in ids:
+            if step_id is not None and not TRACE_ID.fullmatch(step_id):
+                raise ValueError(
+                    f"id {step_id!r} cannot name a trace folder. Use letters, digits, '_', '-' and '.', starting with a letter or digit"
+                )
+
     def require_known_keys(self, actions: Sequence[Action]) -> None:
         for action in actions:
             if isinstance(action, Key):
@@ -212,6 +224,7 @@ class Player:
 
     def edit(self, batch: Batch, change: Change, *, stop: bool, keep_hold: bool = False) -> EditResult:
         self.require_known_keys(change.set)
+        self.require_trace_ids([action.id for action in change.set])
         with self.cond:
             if self.halt_error is not None:
                 raise self.halt_error

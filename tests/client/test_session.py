@@ -527,6 +527,18 @@ def test_each_pointer_step_traces_into_its_own_folder(fake_adapter, thin_factory
     assert [trace.directory for trace in thin.traces] == [tmp_path / "s1", tmp_path / "open"]
 
 
+@pytest.mark.parametrize("bad", ["..", "../up", "a/b", ".hidden", "a b"])
+def test_a_traced_session_refuses_an_id_that_cannot_name_a_folder(fake_adapter, thin_factory, local_address, ready, tmp_path, bad):
+    session = open_session(fake_adapter, local_address, trace_dir=tmp_path / "trace")
+    try:
+        with pytest.raises(ValueError, match="cannot name a trace folder"):
+            session.submit([Pointer("Click Save", 1, id=bad)])
+        assert session.submit([Type("a", id="ok.1-b_c")]).wait().status is BatchStatus.COMPLETE
+    finally:
+        session.close()
+    assert not (tmp_path / "up").exists()
+
+
 def test_a_session_without_a_trace_folder_traces_nothing(opened, thin_factory):
     opened.pointer("Click Save", 1)
     assert thin_factory.made[0].traces == [None]
