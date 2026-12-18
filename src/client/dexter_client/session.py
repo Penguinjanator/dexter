@@ -456,8 +456,6 @@ def open_session(
         raise ValueError("a session with no server ends at once, so it needs LinkLoss.KEEP_LOCAL")
     session = DexterSession(adapter, takeover_s, trace_dir)
     try:
-        # A watch can report failure before its handle or the thin session has
-        # been assigned. Defer cleanup until startup has published both.
         with session.teardown_lock:
             session.start(address, prompt, link_loss)
     except BaseException:
