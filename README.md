@@ -146,7 +146,7 @@ with connect(MacAdapter(), ServerAddress("ws://127.0.0.1:8765/ws", None)) as ses
 Send `screenshot` to your planner, turn its answer into actions, and repeat. A failed step holds the batch at itself, so later steps never land in the wrong place.
 
 - A `Pointer` step returns a `PointerEnd`. It lists each press and scroll the model made as screen points. `Frame.pixel` turns a screen point into a pixel of a frame.
-- A `Pointer` step fails with `PointerFailed` and holds the batch when it times out, when the model says impossible, or when it ends with no press and no scroll. The error's `end` holds what the model did. Pass `needs_input=False` for a hover, which never presses.
+- A `Pointer` step fails with `PointerFailed` and holds the batch when the model says impossible, when it ends with no press and no scroll, or when it times out with a button held. With `EndRule.STATUS`, every timeout fails. The error's `end` holds what the model did. Pass `needs_input=False` for a hover, which never presses.
 - A press outside the pointer's view fails the step before it reaches the screen.
 - `Pointer` takes `idle_s` to end a try that has not pressed or scrolled that many seconds after the model's first answer. `timeout_retries` plays again a try that timed out with no input. `idle_replays` plays again a try the model ended complete with no input. A try that pressed or scrolled never plays again.
 

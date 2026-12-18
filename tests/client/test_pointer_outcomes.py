@@ -14,6 +14,7 @@ from vla_client.screen import MouseButton, ScreenPoint
 from vla_client.session import EndRule, Phase, PointerEnd, PointerHow, Press, SessionState, WheelTurn
 
 PRESS = Press(ScreenPoint(40, 50), MouseButton.LEFT)
+TURN = WheelTurn(ScreenPoint(40, 50), -3)
 
 
 @pytest.fixture
@@ -23,24 +24,38 @@ def thin():
     return made
 
 
-def ended(thin: FakeThin, how: PointerHow, presses: tuple[Press, ...]) -> FakeThin:
+def ended(thin: FakeThin, how: PointerHow, presses: tuple[Press, ...], scrolls: tuple[WheelTurn, ...] = ()) -> FakeThin:
     thin.ends_with = how
     thin.end_presses = presses
+    thin.end_scrolls = scrolls
     return thin
 
 
 @pytest.mark.parametrize(
-    ("how", "presses", "end"),
+    ("how", "presses", "scrolls", "end"),
     [
-        (PointerHow.IMPOSSIBLE, (), EndRule.STATUS),
-        (PointerHow.IMPOSSIBLE, (PRESS,), EndRule.STATUS),
-        (PointerHow.TIMED_OUT, (), EndRule.RELEASE),
-        (PointerHow.TIMED_OUT, (PRESS,), EndRule.STATUS),
-        (PointerHow.COMPLETE, (), EndRule.STATUS),
+        (PointerHow.IMPOSSIBLE, (), (), EndRule.STATUS),
+        (PointerHow.IMPOSSIBLE, (PRESS,), (), EndRule.STATUS),
+        (PointerHow.TIMED_OUT, (), (), EndRule.RELEASE),
+        (PointerHow.TIMED_OUT, (PRESS,), (), EndRule.RELEASE),
+        (PointerHow.TIMED_OUT, (PRESS,), (TURN,), EndRule.RELEASE),
+        (PointerHow.TIMED_OUT, (PRESS,), (), EndRule.STATUS),
+        (PointerHow.TIMED_OUT, (), (TURN,), EndRule.STATUS),
+        (PointerHow.COMPLETE, (), (), EndRule.STATUS),
+    ],
+    ids=[
+        "impossible",
+        "impossible-after-a-press",
+        "release-rule-timeout-with-no-input",
+        "release-rule-timeout-with-a-button-held",
+        "release-rule-timeout-with-a-held-button-and-a-scroll",
+        "status-rule-timeout-after-a-press",
+        "status-rule-timeout-after-a-scroll",
+        "complete-with-no-input",
     ],
 )
-def test_a_pointer_that_did_not_do_its_job_fails_with_its_end(thin, how, presses, end):
-    ended(thin, how, presses)
+def test_a_pointer_that_did_not_do_its_job_fails_with_its_end(thin, how, presses, scrolls, end):
+    ended(thin, how, presses, scrolls)
     with pytest.raises(PointerFailed) as failed:
         Pointer("Click Save", 7, end=end).run(Controls(thin, thin.desktop), Event())
     assert failed.value.end.how is how
@@ -48,13 +63,20 @@ def test_a_pointer_that_did_not_do_its_job_fails_with_its_end(thin, how, presses
 
 
 @pytest.mark.parametrize(
-    ("how", "presses"),
-    [(PointerHow.RELEASED, (PRESS,)), (PointerHow.COMPLETE, (PRESS,)), (PointerHow.STOPPED, ())],
+    ("how", "presses", "scrolls", "end"),
+    [
+        (PointerHow.RELEASED, (PRESS,), (), EndRule.RELEASE),
+        (PointerHow.COMPLETE, (PRESS,), (), EndRule.STATUS),
+        (PointerHow.COMPLETE, (), (TURN,), EndRule.STATUS),
+        (PointerHow.TIMED_OUT, (), (TURN,), EndRule.RELEASE),
+        (PointerHow.STOPPED, (), (), EndRule.RELEASE),
+    ],
+    ids=["released", "complete-after-a-press", "complete-after-a-scroll", "release-rule-scroll", "stopped"],
 )
-def test_a_pointer_that_did_its_job_or_was_stopped_returns_its_end(thin, how, presses):
-    ended(thin, how, presses)
-    end = Pointer("Click Save", 7).run(Controls(thin, thin.desktop), Event())
-    assert (end.how, end.presses) == (how, presses)
+def test_a_pointer_that_did_its_job_or_was_stopped_returns_its_end(thin, how, presses, scrolls, end):
+    ended(thin, how, presses, scrolls)
+    played = Pointer("Click Save", 7, end=end).run(Controls(thin, thin.desktop), Event())
+    assert (played.how, played.presses, played.scrolls) == (how, presses, scrolls)
 
 
 @pytest.mark.parametrize("how", [PointerHow.COMPLETE, PointerHow.TIMED_OUT])
@@ -102,6 +124,7 @@ def test_a_failed_pointer_holds_the_batch_and_the_steps_after_it_wait(thin):
         assert result.held.id == "p1"
         assert isinstance(result.held.error, PointerFailed)
         assert typed(thin) == []
+        assert player.pointers_played() == 1
         batch.edit(Change(), stop=True)
     finally:
         player.shutdown(5)

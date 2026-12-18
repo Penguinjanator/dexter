@@ -220,3 +220,12 @@ def test_bad_try_rules_are_refused_before_anything_plays(session_on, idle_s, tim
         with pytest.raises(ValueError, match=named):
             session.play_pointer("click", None, 5.0, threading.Event(), EndRule.RELEASE, idle_s, timeout_retries, idle_replays)
     assert instructions(server) == 0
+
+
+def test_a_scroll_on_the_release_rule_plays_until_its_timeout_and_reports_its_scrolls(session_on):
+    rows = [(0.5, 0.5, 0.0, 0.0, -2.0)] * 3 + [OPEN] * 3
+    with FakeSessionServer(on_message=answering(rows)) as server:
+        session = ready(session_on(ready_api(server.url)))
+        end = session.play_pointer("Scroll down until Total shows", None, 0.6, threading.Event(), idle_s=0.3)
+    assert (end.how, end.presses, end.tries) == (PointerHow.TIMED_OUT, (), 1)
+    assert sum(turn.ticks for turn in end.scrolls) < 0

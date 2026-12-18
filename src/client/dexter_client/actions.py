@@ -118,7 +118,11 @@ class Pointer(Action):
             return True
         if not self.needs_input:
             return False
-        return end.how is PointerHow.TIMED_OUT or (end.how is PointerHow.COMPLETE and not end.acted)
+        if end.how is PointerHow.COMPLETE:
+            return not end.acted
+        if end.how is PointerHow.TIMED_OUT:
+            return self.end is EndRule.STATUS or bool(end.presses) or not end.scrolls
+        return False
 
 
 @dataclass(frozen=True)

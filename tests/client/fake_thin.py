@@ -4,7 +4,7 @@ import threading
 from PIL import Image
 
 from vla_client.screen import CaptureRestart, MouseButton, MouseCommand, ScreenPoint
-from vla_client.session import EndRule, Phase, PointerEnd, PointerHow, Press, Refused, SessionState
+from vla_client.session import EndRule, Phase, PointerEnd, PointerHow, Press, Refused, SessionState, WheelTurn
 from vla_protocol import Rect
 
 
@@ -30,6 +30,7 @@ class FakeThin:
         self.end_rules: list[EndRule] = []
         self.ends_with = PointerHow.RELEASED
         self.end_presses = (Press(ScreenPoint(40, 50), MouseButton.LEFT),)
+        self.end_scrolls: tuple[WheelTurn, ...] = ()
         self.tries_rules: list[tuple[float | None, int, int]] = []
         self.pointer_error: Exception | None = None
         self.stop_error: Exception | None = None
@@ -93,7 +94,7 @@ class FakeThin:
             if self.stop_error is not None:
                 raise self.stop_error
             return PointerEnd(PointerHow.STOPPED, 0.1, (), (), 1)
-        return PointerEnd(self.ends_with, 0.5, self.end_presses, (), 1)
+        return PointerEnd(self.ends_with, 0.5, self.end_presses, self.end_scrolls, 1)
 
     def send_keys(self, keys, stopped) -> None:
         self.calls.append(f"keys:{'+'.join(keys)}")
