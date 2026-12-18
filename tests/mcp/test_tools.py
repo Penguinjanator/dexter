@@ -18,8 +18,8 @@ from dexter_adapter_mac.desktop import resolve_key
 from dexter_client import Ended, KeyRefused, Report, StepResult, StepStatus, TakeoverLost, UserTookControl
 from dexter_client.actions import Click, Step
 from dexter_mcp.config import INSTRUCTIONS, NAMED_KEYS
-from dexter_mcp.render import build_content
-from dexter_mcp.tools import TOOL_DEFINITIONS, KeyRefusedError, Pixels, PointerSpec, SessionTools
+from dexter_mcp.render import build_content, shown_action
+from dexter_mcp.tools import TOOL_DEFINITIONS, KeyRefusedError, Pixels, PointerSpec, SessionTools, WaitSpec
 from dexter_setup.settings import Settings
 from mcp import ClientSession, StdioServerParameters
 from tests.client.fake_helpers import wait_until
@@ -516,3 +516,15 @@ def test_the_user_taking_the_mouse_stops_the_batch_and_frees_the_screen(tools, t
         "session closed (session closed: the user took control of the mouse. Ask the user before you go on. "
         "Then call close, and the next act opens a new session)"
     )
+
+
+def test_a_wait_spec_passes_still_s_to_the_action_and_shows_it():
+    spec = {"id": "s1", "tool": "wait", "seconds": 10}
+    assert WaitSpec(**spec).action(Pixels(None), DISPLAY).still_s is None
+    action = WaitSpec(**spec, still_s=2).action(Pixels(None), DISPLAY)
+    assert action.still_s == 2
+    assert shown_action(action, DISPLAY) == "wait seconds=10.0 still_s=2.0"
+    with pytest.raises(ValueError, match="still_s"):
+        WaitSpec(**spec, still_s=0)
+    with pytest.raises(ValueError, match="still_s"):
+        WaitSpec(**spec, still_s=11).action(Pixels(None), DISPLAY)

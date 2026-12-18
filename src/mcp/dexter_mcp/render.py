@@ -97,6 +97,11 @@ def shown_click(action: Click) -> str:
     return f"click {action.button}{times} at screen point ({action.at.x}, {action.at.y})"
 
 
+def shown_wait(action: Wait) -> str:
+    still = "" if action.still_s is None else f" still_s={action.still_s!r}"
+    return f"wait seconds={action.seconds!r}{still}"
+
+
 SHOWN = {
     Key: lambda action: f"key keys={list(action.keys)!r}",
     Type: lambda action: f"type text={action.text!r}",
@@ -106,7 +111,7 @@ SHOWN = {
         f"drag from screen point ({action.start.x}, {action.start.y}) to ({action.end.x}, {action.end.y})"
     ),
     Move: lambda action: f"move to screen point ({action.to.x}, {action.to.y})",
-    Wait: lambda action: f"wait seconds={action.seconds!r}",
+    Wait: shown_wait,
 }
 
 
