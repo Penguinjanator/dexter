@@ -192,7 +192,7 @@ def test_the_session_opens_through_the_queue_and_names_the_model(session_on):
         conn = server.connections[0]
         assert conn.kinds() == ["ConfigMessage", "ViewMessage", "WarmupMessage"]
         assert server.headers[0] == f"Bearer {KEY}"
-        assert (conn.received[0].package_version, conn.received[0].platform.value) == ("0.1.0", "macos")
+        assert (conn.received[0].package_version, conn.received[0].platform) == ("0.1.0", "macos")
     with FakeSessionServer() as server:
         hosted = ready_api(server.url)
         ready(session_on(hosted, model="dexter-2026"))
