@@ -9,9 +9,10 @@ from dexter_client.config import (
     MAX_POINTER_TIMEOUT_S,
     MAX_WAIT_S,
 )
+from dexter_client.errors import PointerFailed
 from dexter_client.mouse import ButtonName
 from vla_client.screen import Desktop, ScreenPoint
-from vla_client.session import EndRule, PointerEnd, Session, View
+from vla_client.session import EndRule, PointerEnd, PointerHow, Session, View, require_pointer_tries
 from vla_protocol import Rect
 
 __all__ = [
@@ -75,6 +76,10 @@ class Pointer(Action):
     view: View
     timeout_s: float = DEFAULT_POINTER_TIMEOUT_S
     end: EndRule = EndRule.RELEASE
+    idle_s: float | None = field(default=None, kw_only=True)
+    timeout_retries: int = field(default=0, kw_only=True)
+    idle_replays: int = field(default=0, kw_only=True)
+    needs_input: bool = field(default=True, kw_only=True)
     tool: ClassVar[str] = "pointer"
 
     def __post_init__(self) -> None:
@@ -87,9 +92,33 @@ class Pointer(Action):
             raise ValueError(f"timeout_s must be above 0 and at most {MAX_POINTER_TIMEOUT_S:g}")
         if not isinstance(self.end, EndRule):
             raise TypeError(f"end must be an EndRule, got {self.end!r}")
+        require_pointer_tries(self.timeout_s, self.idle_s, self.timeout_retries, self.idle_replays)
+        if not isinstance(self.needs_input, bool):
+            raise TypeError(f"needs_input must be a bool, got {self.needs_input!r}")
+        if not self.needs_input and (self.idle_s is not None or self.timeout_retries or self.idle_replays):
+            raise ValueError("a pointer with needs_input false takes no idle_s, timeout_retries or idle_replays")
 
     def run(self, controls: Controls, stopped: threading.Event) -> PointerEnd:
-        return controls.session.play_pointer(self.instruction, self.view, self.timeout_s, stopped, self.end)
+        end = controls.session.play_pointer(
+            self.instruction,
+            self.view,
+            self.timeout_s,
+            stopped,
+            self.end,
+            self.idle_s,
+            self.timeout_retries,
+            self.idle_replays,
+        )
+        if self.missed(end):
+            raise PointerFailed(end)
+        return end
+
+    def missed(self, end: PointerEnd) -> bool:
+        if end.how is PointerHow.IMPOSSIBLE:
+            return True
+        if not self.needs_input:
+            return False
+        return end.how is PointerHow.TIMED_OUT or (end.how is PointerHow.COMPLETE and not end.acted)
 
 
 @dataclass(frozen=True)

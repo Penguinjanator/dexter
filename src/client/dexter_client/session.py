@@ -379,8 +379,23 @@ class DexterSession:
         *,
         timeout_s: float = DEFAULT_POINTER_TIMEOUT_S,
         end: EndRule = EndRule.RELEASE,
+        idle_s: float | None = None,
+        timeout_retries: int = 0,
+        idle_replays: int = 0,
+        needs_input: bool = True,
     ) -> PointerEnd:
-        return self.run_single(Pointer(instruction, view, timeout_s, end))
+        return self.run_single(
+            Pointer(
+                instruction,
+                view,
+                timeout_s,
+                end,
+                idle_s=idle_s,
+                timeout_retries=timeout_retries,
+                idle_replays=idle_replays,
+                needs_input=needs_input,
+            )
+        )
 
     def move(self, to: ScreenPoint) -> None:
         self.run_single(Move(to))
