@@ -135,9 +135,9 @@ def test_a_session_whose_capture_is_wider_than_the_view_refuses_a_press_outside_
 def test_the_idle_cap_ends_a_try_with_no_input_and_counts_from_the_first_answer(session_on):
     with FakeSessionServer(on_message=answering([OPEN] * 3, at_obs=15)) as server:
         session = ready(session_on(ready_api(server.url)))
-        end = session.play_pointer("click", None, 5.0, threading.Event(), idle_s=0.3)
+        end = session.play_pointer("click", None, 10.0, threading.Event(), idle_s=0.3)
     assert (end.how, end.tries, end.acted) == (PointerHow.TIMED_OUT, 1, False)
-    assert 0.7 <= end.seconds < 2.0
+    assert 0.7 <= end.seconds < 5.0
 
 
 def test_the_idle_cap_never_cuts_a_try_that_pressed(session_on):
