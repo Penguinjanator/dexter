@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from dexter_client.actions import Action, Change, Controls, Pointer, Step, Wait
 from dexter_client.config import MAX_WAIT_S, PLAYER_POLL_S, UI_SETTLE_S
-from dexter_client.errors import BatchEnded, BatchHeld, SessionBusy
+from dexter_client.errors import BatchEnded, BatchHeld, PointerFailed, SessionBusy
 from dexter_client.events import (
     ActiveStep,
     BatchResult,
@@ -404,10 +404,10 @@ class Player:
 
     def finish(self, step: Step, value: object, error: Exception | None, *, fatal: bool, stopped: bool) -> None:
         with self.cond:
+            if isinstance(step.action, Pointer) and (error is None or isinstance(error, PointerFailed)):
+                self.pointers += 1
             if error is None:
                 status = StepStatus.STOPPED if stopped else StepStatus.DONE
-                if isinstance(step.action, Pointer):
-                    self.pointers += 1
             elif stopped and not fatal:
                 status = StepStatus.STOPPED
             else:

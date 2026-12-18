@@ -34,6 +34,7 @@ from dexter_client.errors import (
     Cancelled,
     KeyRefused,
     NotReady,
+    PointerFailed,
     SessionBusy,
     SessionEnded,
     SessionError,
@@ -62,6 +63,7 @@ from dexter_client.frame import Frame, ImageLimits
 from dexter_client.permissions import Permission, PermissionMissing, Permissions
 from dexter_client.player import Batch
 from dexter_client.session import CloseResult, DexterSession, SessionHolder, connect, open_session
+from vla_client.session import EndRule, PointerEnd, PointerHow, Press, WheelTurn
 
 __all__ = [
     "DEFAULT_LOCAL_URL",
@@ -103,6 +105,12 @@ __all__ = [
     "Permissions",
     "Adapter",
     "Pointer",
+    "PointerEnd",
+    "PointerFailed",
+    "PointerHow",
+    "Press",
+    "EndRule",
+    "WheelTurn",
     "Refusal",
     "RefusalReason",
     "Report",
