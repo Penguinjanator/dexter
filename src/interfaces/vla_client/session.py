@@ -53,6 +53,7 @@ from vla_client.screen import (
     CursorExecutor,
     Desktop,
     FrameSource,
+    MouseButton,
     MouseCommand,
     MouseIntent,
     MousePolicy,
@@ -157,9 +158,28 @@ class PointerHow(Enum):
 
 
 @dataclass(frozen=True)
+class Press:
+    point: ScreenPoint
+    button: MouseButton
+
+
+@dataclass(frozen=True)
+class WheelTurn:
+    point: ScreenPoint
+    ticks: int
+
+
+@dataclass(frozen=True)
 class PointerEnd:
     how: PointerHow
     seconds: float
+    presses: tuple[Press, ...]
+    scrolls: tuple[WheelTurn, ...]
+    tries: int
+
+    @property
+    def acted(self) -> bool:
+        return bool(self.presses or self.scrolls)
 
 
 class Refused(Exception): ...
@@ -181,6 +201,9 @@ class Session(Protocol):
         timeout_s: float,
         stopped: threading.Event,
         end_rule: EndRule = EndRule.RELEASE,
+        idle_s: float | None = None,
+        timeout_retries: int = 0,
+        idle_replays: int = 0,
     ) -> PointerEnd: ...
 
     def send_keys(self, keys: list[str], stopped: threading.Event) -> None: ...
@@ -456,12 +479,19 @@ class Sample:
 
 class StepPlayer:
     def __init__(
-        self, config: ServerConfigMessage, rect: Rect, mouse: MouseOutput, end_rule: EndRule = EndRule.RELEASE
+        self,
+        config: ServerConfigMessage,
+        rect: Rect,
+        mouse: MouseOutput,
+        end_rule: EndRule = EndRule.RELEASE,
+        *,
+        view: Rect,
     ):
         require_step_model(config)
         self.end_rule = end_rule
         self.request_stride = config.image_schedule.request_stride
         self.rect = rect
+        self.view = view
         self.mouse = mouse
         self.cursor = CursorExecutor(config.play.cursor_deadzone)
         self.policy = MousePolicy(config.play)
@@ -473,9 +503,14 @@ class StepPlayer:
         self.last_observed_frame = -1
         self.last_ticked_frame = -1
         self.released = False
-        self.input_sent = False
+        self.presses: list[Press] = []
+        self.scrolls: list[WheelTurn] = []
         self.commanded: ScreenPoint | None = None
         self.ending = False
+
+    @property
+    def acted(self) -> bool:
+        return bool(self.presses or self.scrolls)
 
     def take_step(self, message: ActionsMessage, frame: int) -> Step:
         start = max([frame, *(step.end for step in self.steps)])
@@ -510,14 +545,31 @@ class StepPlayer:
         return MouseIntent(x, y, left, right, scroll)
 
     def execute(self, intent: MouseIntent) -> None:
+        left_was_down, right_was_down = self.policy.left_down, self.policy.right_down
         decision = self.policy.decide(intent, self.rect)
         command = decision.command
         if decision.released:
             command = replace(command, position=self.commanded_point())
             self.released = self.end_rule is EndRule.RELEASE
+        self.require_in_view(command)
         self.mouse.apply(command)
         self.commanded = command.position
-        self.input_sent = self.input_sent or command.left_down or command.right_down or command.scroll_ticks != 0
+        if command.left_down and not left_was_down:
+            self.presses.append(Press(command.position, MouseButton.LEFT))
+        if command.right_down and not right_was_down:
+            self.presses.append(Press(command.position, MouseButton.RIGHT))
+        if command.scroll_ticks != 0:
+            self.scrolls.append(WheelTurn(command.position, command.scroll_ticks))
+
+    def require_in_view(self, command: MouseCommand) -> None:
+        if not (command.left_down or command.right_down or command.scroll_ticks != 0):
+            return
+        point, view = command.position, self.view
+        if not (view.x <= point.x < view.x + view.w and view.y <= point.y < view.y + view.h):
+            raise ActionFailed(
+                f"the model pressed outside the view at ({point.x}, {point.y}); the view covers "
+                f"{view.w}x{view.h} at ({view.x}, {view.y})"
+            )
 
     def commanded_point(self) -> ScreenPoint:
         if self.commanded is None:
@@ -1181,6 +1233,12 @@ class Teardown:
     cause: PointerHow | Exception
 
 
+def active_deadline(deadline: float | None, idle_deadline: float | None, *, acted: bool) -> float | None:
+    if acted or idle_deadline is None:
+        return deadline
+    return idle_deadline if deadline is None else min(deadline, idle_deadline)
+
+
 def stop_of(stopped: threading.Event, deadline: float | None) -> PointerHow | None:
     if stopped.is_set():
         return PointerHow.STOPPED
@@ -1202,6 +1260,9 @@ class Play:
         end_remote: Callable[[Connection], None],
         answer_timeout_s: float,
         end_rule: EndRule,
+        *,
+        view: Rect,
+        idle_s: float | None,
     ):
         self.connection = connection
         self.config = config
@@ -1213,9 +1274,11 @@ class Play:
         self.end_remote = end_remote
         self.answer_timeout_s = answer_timeout_s
         self.end_rule = end_rule
+        self.idle_s = idle_s
+        self.first_answer_at: float | None = None
         self.ending: PointerHow | None = None
         self.ending_frame: int | None = None
-        self.player = StepPlayer(config, rect, desktop, end_rule)
+        self.player = StepPlayer(config, rect, desktop, end_rule, view=view)
         self.clock = LiveClock(config.control_hz)
         self.lock = threading.Lock()
         self.closing = False
@@ -1228,7 +1291,12 @@ class Play:
 
     @property
     def input_sent(self) -> bool:
-        return self.player.input_sent
+        return self.player.acted
+
+    def idle_deadline(self) -> float | None:
+        if self.idle_s is None or self.first_answer_at is None:
+            return None
+        return self.first_answer_at + self.idle_s
 
     @property
     def ended(self) -> bool:
@@ -1265,7 +1333,7 @@ class Play:
     def run_frames(self, stopped: threading.Event, deadline: float | None) -> None:
         last = -1
         while not self.closing:
-            how = stop_of(stopped, deadline)
+            how = stop_of(stopped, active_deadline(deadline, self.idle_deadline(), acted=self.player.acted))
             if how is not None:
                 self.close(how)
                 return
@@ -1288,6 +1356,8 @@ class Play:
     def take_steps(self, frame: int) -> None:
         for message in drain(self.connection.actions):
             self.last_answer_at = time.monotonic()
+            if self.first_answer_at is None:
+                self.first_answer_at = self.last_answer_at
             step = self.player.take_step(message, frame)
             self.note_ending(message, step)
 
@@ -1372,7 +1442,7 @@ class Play:
 
     def pointer_end(self, how: PointerHow) -> PointerEnd:
         seconds = round(time.monotonic() - self.started_at, 2)
-        return PointerEnd(how, seconds)
+        return PointerEnd(how, seconds, tuple(self.player.presses), tuple(self.player.scrolls), tries=1)
 
 
 def drain(items: queue.Queue) -> list:
@@ -1385,6 +1455,20 @@ def drain(items: queue.Queue) -> list:
 
 
 RETRY = RetryPlan()
+
+
+def require_count(name: str, value: object) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"{name} must be an int of 0 or more, got {value!r}")
+
+
+def require_pointer_tries(timeout_s: float, idle_s: float | None, timeout_retries: int, idle_replays: int) -> None:
+    if idle_s is not None and (
+        isinstance(idle_s, bool) or not isinstance(idle_s, int | float) or not 0 < idle_s <= timeout_s
+    ):
+        raise ValueError(f"idle_s must be above 0 and at most the timeout of {timeout_s:g} s, got {idle_s!r}")
+    require_count("timeout_retries", timeout_retries)
+    require_count("idle_replays", idle_replays)
 
 
 @dataclass(frozen=True)
@@ -1708,17 +1792,42 @@ class ThinSession:
         timeout_s: float,
         stopped: threading.Event,
         end_rule: EndRule = EndRule.RELEASE,
+        idle_s: float | None = None,
+        timeout_retries: int = 0,
+        idle_replays: int = 0,
     ) -> PointerEnd:
         link = self.require_ready("the pointer action")
         if not instruction.strip():
             raise Refused("the instruction is empty")
+        require_pointer_tries(timeout_s, idle_s, timeout_retries, idle_replays)
         wanted = self.resolve_view(view)
+        started = time.monotonic()
+        tries_left = {PointerHow.TIMED_OUT: timeout_retries, PointerHow.COMPLETE: idle_replays}
+        tries = 0
+        while True:
+            tries += 1
+            end = self.play_try(link, wanted, instruction, timeout_s, stopped, end_rule, idle_s)
+            if end.acted or stopped.is_set() or tries_left.get(end.how, 0) == 0:
+                return replace(end, seconds=round(time.monotonic() - started, 2), tries=tries)
+            tries_left[end.how] -= 1
+            log.info("the pointer try %d ended %s with no input, so it plays again", tries, end.how.value)
+            link = self.require_ready("the pointer action")
+
+    def play_try(
+        self,
+        link: Link,
+        wanted: Rect,
+        instruction: str,
+        timeout_s: float,
+        stopped: threading.Event,
+        end_rule: EndRule,
+        idle_s: float | None,
+    ) -> PointerEnd:
         started = time.monotonic()
         replayed = False
         while True:
             try:
-                end = self.play_once(link, wanted, instruction, started + timeout_s, stopped, end_rule)
-                return replace(end, seconds=round(time.monotonic() - started, 2))
+                return self.play_once(link, wanted, instruction, started + timeout_s, stopped, end_rule, idle_s)
             except ActionDropped as dropped:
                 self.require_replay(dropped, stopped, started + timeout_s, replayed=replayed)
                 self.await_reconnected(link, stopped, started + timeout_s)
@@ -1764,12 +1873,13 @@ class ThinSession:
         deadline: float,
         stopped: threading.Event,
         end_rule: EndRule,
+        idle_s: float | None,
     ) -> PointerEnd:
         with self.play_lock:
             if self.play is not None and not self.play.ended:
                 raise Refused("refused, another pointer action plays")
             capture = self.fit_pointer_view(link, wanted)
-            play = self.new_play(link, capture, instruction, uuid.uuid4().hex, end_rule)
+            play = self.new_play(link, capture, instruction, uuid.uuid4().hex, end_rule, wanted, idle_s)
             self.play = play
             play.begin()
         play.run(stopped, deadline)
@@ -1787,6 +1897,8 @@ class ThinSession:
         instruction: str,
         session_id: str,
         end_rule: EndRule,
+        wanted: Rect,
+        idle_s: float | None,
     ) -> Play:
         return Play(
             link.connection,
@@ -1799,6 +1911,8 @@ class ThinSession:
             end_remote=self.end_remote,
             answer_timeout_s=ANSWER_TIMEOUT_S,
             end_rule=end_rule,
+            view=wanted,
+            idle_s=idle_s,
         )
 
     def fit_pointer_view(self, link: Link, wanted: Rect) -> Rect:
