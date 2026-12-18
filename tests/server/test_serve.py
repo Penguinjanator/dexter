@@ -490,6 +490,9 @@ class StillDesktop:
     def press_keys(self, keys: Sequence[str], stopped) -> None:
         pass
 
+    def require_keys(self, keys: Sequence[str]) -> None:
+        pass
+
 
 class MovingFrames:
 
