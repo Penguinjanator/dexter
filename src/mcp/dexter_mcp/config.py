@@ -4,11 +4,11 @@ SERVER_NAME = "dexter"
 DISTRIBUTION = "dexter-mcp"
 SETUP_FROM_ENVIRONMENT = (
     "DEXTER_SERVER_URL is set in the environment of this MCP, so setup is off. "
-    "Change DEXTER_SERVER_URL and DEXTER_API_KEY there and restart the MCP."
+    "Change DEXTER_SERVER_URL, DEXTER_API_KEY and DEXTER_MODEL there and restart the MCP."
 )
 NO_FORMS = (
     "Dexter-1 is not set up, and this MCP client cannot show setup forms. Set DEXTER_SERVER_URL, and DEXTER_API_KEY when it "
-    "is needed, in the environment of the dexter-mcp command. Then restart the MCP."
+    "is needed, and DEXTER_MODEL to pick a hosted model, in the environment of the dexter-mcp command. Then restart the MCP."
 )
 THIS_MAC_UNSUPPORTED = (
     "The saved setup runs Dexter-1 on this Mac, and this Mac cannot run it. It needs Apple silicon and macOS 14 or later. "
@@ -125,6 +125,7 @@ WAITLIST_OFFER_AFTER_POINTERS = 15
 WAITLIST_TEXT = "Tell us who you are. We will reply by email."
 CHOICE_TEXT = "Set up Dexter-1. Where does the Dexter-1 model run?"
 HOSTED_KEY_TEXT = "Paste your Steelman API key. It goes to the Dexter-1 MCP and the macOS Keychain, not to Claude."
+MODEL_TEXT = "Pick the model for the hosted API. The default is the model the API uses when you pick none."
 EMPTY_FIELD = "Fill in every field."
 URL_TEXT = "Enter the URL of your Dexter-1 server, such as ws://host:8765/ws."
 EMPTY_KEY = "The key is empty."

@@ -46,6 +46,8 @@ pi mcp add dexter --env DEXTER_SERVER_URL=ws://127.0.0.1:8765/ws -- sh ~/.pi/age
 
 Add `--env DEXTER_API_KEY=<key>` when a key is required.
 
+For the hosted API, set `DEXTER_MODEL` to a model name that `GET /api/vla/models` lists, or leave it unset for the API default.
+
 #### What the launchers need
 
 - macOS: the launcher installs the plugin with `uv` from this repository. Grant Screen Recording and Accessibility when macOS asks.
@@ -158,7 +160,7 @@ Send `screenshot` to your planner, turn its answer into actions, and repeat. A f
 - `dexter_client` exports the screen, state and model types an app needs, such as `Rect`, `ScreenPoint`, `WindowInfo`, `SessionState` and `ModelInfo`. `hosted_models(address)` lists the models of the hosted server.
 
 - Pick the adapter for your system: `MacAdapter` from `dexter_adapter_mac`, `WindowsAdapter` from `dexter_adapter_windows`, and `X11Adapter` or `WaylandAdapter` from `dexter_adapter_linux`. `WaylandAdapter` takes a store with `load`, `replace` and `clear` for the portal restore token.
-- For the hosted server, use `ServerAddress("https://api.steelmanlabs.com", key)`.
+- For the hosted server, use `ServerAddress("https://api.steelmanlabs.com", key)`, and pass a model name as a third argument to pick a model.
 - The hosted server ends a session after 300 seconds without activity. Call `session.keepalive()` when your planner thinks longer than that.
 - When the user moves the mouse during a step, the session ends with `UserTookControl`. When Dexter can no longer watch the user's mouse, it ends with `TakeoverLost`. Open a new session to go on.
 - Only one session holds the screen at a time. A second one raises `ScreenBusy`.

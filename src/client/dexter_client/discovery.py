@@ -13,6 +13,7 @@ DEFAULT_LOCAL_URL = "ws://127.0.0.1:8765/ws"
 
 Probe = Callable[[str, str | None], ProbeResult]
 CheckHostedKey = Callable[[str, str], None]
+ListModels = Callable[[ServerAddress], list[ModelInfo]]
 ReplaceKey = Callable[["KeyRefusal"], str | None]
 
 
