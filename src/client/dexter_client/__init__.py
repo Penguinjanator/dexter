@@ -26,6 +26,7 @@ from dexter_client.discovery import (
     ServerNotFound,
     check_hosted_key,
     discover,
+    hosted_models,
     verify_address,
 )
 from dexter_client.errors import (
@@ -135,6 +136,7 @@ __all__ = [
     "UserTookControl",
     "Wait",
     "check_hosted_key",
+    "hosted_models",
     "connect",
     "discover",
     "open_session",

@@ -5,7 +5,7 @@ import httpx
 
 from dexter_client.address import API_SCHEME, ServerAddress
 from dexter_client.errors import KeyRefused, key_refused
-from vla_client.session import HostedApi, ProbeOutcome, ProbeResult, probe_server
+from vla_client.session import HostedApi, ModelInfo, ProbeOutcome, ProbeResult, probe_server
 from vla_client.session import KeyRefused as ServerKeyRefused
 
 HOSTED_URL = "https://api.steelmanlabs.com"
@@ -13,6 +13,7 @@ DEFAULT_LOCAL_URL = "ws://127.0.0.1:8765/ws"
 
 Probe = Callable[[str, str | None], ProbeResult]
 CheckHostedKey = Callable[[str, str], None]
+ListModels = Callable[[str, str], list[ModelInfo]]
 ReplaceKey = Callable[["KeyRefusal"], str | None]
 
 
@@ -53,6 +54,13 @@ def discover(url: str, key: str | None = None, *, probe: Probe = probe_server) -
 def check_hosted_key(url: str, key: str, *, transport: httpx.BaseTransport | None = None) -> None:
     try:
         HostedApi(url, key, transport).models()
+    except ServerKeyRefused as error:
+        raise key_refused(error) from error
+
+
+def hosted_models(url: str, key: str, *, transport: httpx.BaseTransport | None = None) -> list[ModelInfo]:
+    try:
+        return HostedApi(url, key, transport).models()
     except ServerKeyRefused as error:
         raise key_refused(error) from error
 
