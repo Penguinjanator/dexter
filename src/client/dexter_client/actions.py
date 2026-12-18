@@ -1,6 +1,7 @@
 import threading
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import ClassVar
 
 from dexter_client.config import (
@@ -13,6 +14,7 @@ from dexter_client.errors import PointerFailed
 from dexter_client.mouse import ButtonName
 from vla_client.screen import Desktop, ScreenPoint
 from vla_client.session import EndRule, PointerEnd, PointerHow, Session, View, require_pointer_tries
+from vla_client.trace import PointerTrace
 from vla_protocol import Rect
 
 __all__ = [
@@ -41,6 +43,7 @@ BUTTONS = ("left", "right")
 class Controls:
     session: Session
     desktop: Desktop
+    trace_dir: Path | None = None
 
 
 def require_point(name: str, value: object) -> None:
@@ -108,6 +111,7 @@ class Pointer(Action):
             self.idle_s,
             self.timeout_retries,
             self.idle_replays,
+            None if controls.trace_dir is None else PointerTrace(controls.trace_dir),
         )
         if self.missed(end):
             raise PointerFailed(end)

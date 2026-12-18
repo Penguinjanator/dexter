@@ -2,7 +2,8 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from pathlib import Path
 
 from dexter_client.actions import Action, Change, Controls, Pointer, Step, Wait
 from dexter_client.config import MAX_WAIT_S, PLAYER_POLL_S, UI_SETTLE_S
@@ -132,8 +133,10 @@ class Player:
         on_ended: EndedHandler,
         *,
         settle_s: float = UI_SETTLE_S,
+        trace_dir: Path | None = None,
     ) -> None:
         self.controls = controls
+        self.trace_dir = trace_dir
         self.settle_s = settle_s
         self.session = controls.session
         self.error_for = error_for
@@ -415,7 +418,7 @@ class Player:
     def play(self, step: Step, stopped: threading.Event) -> None:
         try:
             self.session.keepalive()
-            value = step.action.run(self.controls, stopped)
+            value = step.action.run(self.controls_for(step), stopped)
         except PermissionMissing as lost:
             self.finish(step, None, lost, fatal=True, stopped=stopped.is_set())
         except Exception as error:
@@ -426,6 +429,11 @@ class Player:
             if ran_whole and needs_settle(step.action, value):
                 stopped.wait(self.settle_s)
             self.finish(step, value, None, fatal=False, stopped=not ran_whole)
+
+    def controls_for(self, step: Step) -> Controls:
+        if self.trace_dir is None:
+            return self.controls
+        return replace(self.controls, trace_dir=self.trace_dir / step.id)
 
     def finish(self, step: Step, value: object, error: Exception | None, *, fatal: bool, stopped: bool) -> None:
         with self.cond:

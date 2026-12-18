@@ -5,6 +5,7 @@ import time
 from collections.abc import Callable, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 
@@ -136,11 +137,12 @@ class Resources:
 
 class DexterSession:
 
-    def __init__(self, adapter: Adapter, takeover_s: float) -> None:
+    def __init__(self, adapter: Adapter, takeover_s: float, trace_dir: Path | None = None) -> None:
         if takeover_s <= 0:
             raise ValueError("takeover_s must be above 0")
         self.adapter = adapter
         self.takeover_s = takeover_s
+        self.trace_dir = trace_dir
         self.resources = Resources()
         self.guard = threading.Lock()
         self.mouse_lock = threading.Lock()
@@ -183,7 +185,7 @@ class DexterSession:
         self.thin = make_thin_session(self.adapter, address, self.desktop, self.adapter.capture(), api, link_loss)
         self.thin.open()
         self.require_not_ending()
-        self.player = Player(Controls(self.thin, self.desktop), self.error_for, self.end_by)
+        self.player = Player(Controls(self.thin, self.desktop), self.error_for, self.end_by, trace_dir=self.trace_dir)
 
     def require_not_ending(self) -> None:
         with self.guard:
@@ -440,10 +442,11 @@ def open_session(
     prompt: Callable[[Permission], bool] | None = None,
     takeover_s: float = DEFAULT_TAKEOVER_S,
     link_loss: LinkLoss = LinkLoss.END_SESSION,
+    trace_dir: Path | None = None,
 ) -> DexterSession:
     if address is None and link_loss is LinkLoss.END_SESSION:
         raise ValueError("a session with no server ends at once, so it needs LinkLoss.KEEP_LOCAL")
-    session = DexterSession(adapter, takeover_s)
+    session = DexterSession(adapter, takeover_s, trace_dir)
     try:
         session.start(address, prompt, link_loss)
     except BaseException:
@@ -486,10 +489,11 @@ def connect(
     prompt: Callable[[Permission], bool] | None = None,
     takeover_s: float = DEFAULT_TAKEOVER_S,
     ready_within_s: float = DEFAULT_READY_WITHIN_S,
+    trace_dir: Path | None = None,
 ) -> DexterSession:
     if ready_within_s <= 0:
         raise ValueError("ready_within_s must be above 0")
-    session = open_session(adapter, address, prompt=prompt, takeover_s=takeover_s)
+    session = open_session(adapter, address, prompt=prompt, takeover_s=takeover_s, trace_dir=trace_dir)
     try:
         wait_ready(session, ready_within_s)
     except BaseException as error:

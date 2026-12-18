@@ -61,6 +61,7 @@ from vla_client.screen import (
     screen_to_norm,
     sizeable,
 )
+from vla_client.trace import PointerTrace
 from vla_protocol import (
     CLOSE_KEY_REFUSED,
     CLOSE_POLICY,
@@ -204,6 +205,7 @@ class Session(Protocol):
         idle_s: float | None = None,
         timeout_retries: int = 0,
         idle_replays: int = 0,
+        trace: PointerTrace | None = None,
     ) -> PointerEnd: ...
 
     def send_keys(self, keys: list[str], stopped: threading.Event) -> None: ...
@@ -1263,6 +1265,7 @@ class Play:
         *,
         view: Rect,
         idle_s: float | None,
+        trace: PointerTrace | None,
     ):
         self.connection = connection
         self.config = config
@@ -1279,6 +1282,9 @@ class Play:
         self.ending: PointerHow | None = None
         self.ending_frame: int | None = None
         self.player = StepPlayer(config, rect, desktop, end_rule, view=view)
+        self.trace = trace
+        self.traced_presses = 0
+        self.traced_scrolls = 0
         self.clock = LiveClock(config.control_hz)
         self.lock = threading.Lock()
         self.closing = False
@@ -1348,10 +1354,21 @@ class Play:
         self.connection.require_open()
         self.take_steps(frame)
         self.player.tick(frame)
+        self.trace_input()
         self.capture(frame, captured_at)
         teardown = self.due_end(frame)
         if teardown is not None:
             self.end_with(teardown)
+
+    def trace_input(self) -> None:
+        if self.trace is None:
+            return
+        for press in self.player.presses[self.traced_presses :]:
+            self.trace.press(press)
+        for turn in self.player.scrolls[self.traced_scrolls :]:
+            self.trace.scroll(turn)
+        self.traced_presses = len(self.player.presses)
+        self.traced_scrolls = len(self.player.scrolls)
 
     def take_steps(self, frame: int) -> None:
         for message in drain(self.connection.actions):
@@ -1379,6 +1396,8 @@ class Play:
         sent = self.connection.send_obs(jpeg, sample.state, frame, captured_at, request=sample.request)
         if sample.request and not sent:
             self.player.request_dropped()
+        if sent and self.trace is not None:
+            self.trace.frame(frame, jpeg)
 
     def due_end(self, frame: int) -> Teardown | None:
         if self.player.released:
@@ -1795,18 +1814,48 @@ class ThinSession:
         idle_s: float | None = None,
         timeout_retries: int = 0,
         idle_replays: int = 0,
+        trace: PointerTrace | None = None,
     ) -> PointerEnd:
         link = self.require_ready("the pointer action")
         if not instruction.strip():
             raise Refused("the instruction is empty")
         require_pointer_tries(timeout_s, idle_s, timeout_retries, idle_replays)
         wanted = self.resolve_view(view)
+        if trace is not None:
+            trace.pointer_start(instruction, wanted, timeout_s, idle_s, timeout_retries, idle_replays)
+        try:
+            end = self.play_tries(
+                link, wanted, instruction, timeout_s, stopped, end_rule, idle_s, timeout_retries, idle_replays, trace
+            )
+        except Exception as error:
+            if trace is not None:
+                trace.pointer_failed(error)
+            raise
+        if trace is not None:
+            trace.pointer_end(end)
+        return end
+
+    def play_tries(
+        self,
+        link: Link,
+        wanted: Rect,
+        instruction: str,
+        timeout_s: float,
+        stopped: threading.Event,
+        end_rule: EndRule,
+        idle_s: float | None,
+        timeout_retries: int,
+        idle_replays: int,
+        trace: PointerTrace | None,
+    ) -> PointerEnd:
         started = time.monotonic()
         tries_left = {PointerHow.TIMED_OUT: timeout_retries, PointerHow.COMPLETE: idle_replays}
         tries = 0
         while True:
             tries += 1
-            end = self.play_try(link, wanted, instruction, timeout_s, stopped, end_rule, idle_s)
+            if trace is not None:
+                trace.begin_try()
+            end = self.play_try(link, wanted, instruction, timeout_s, stopped, end_rule, idle_s, trace)
             if end.acted or stopped.is_set() or tries_left.get(end.how, 0) == 0:
                 return replace(end, seconds=round(time.monotonic() - started, 2), tries=tries)
             tries_left[end.how] -= 1
@@ -1822,12 +1871,13 @@ class ThinSession:
         stopped: threading.Event,
         end_rule: EndRule,
         idle_s: float | None,
+        trace: PointerTrace | None,
     ) -> PointerEnd:
         started = time.monotonic()
         replayed = False
         while True:
             try:
-                return self.play_once(link, wanted, instruction, started + timeout_s, stopped, end_rule, idle_s)
+                return self.play_once(link, wanted, instruction, started + timeout_s, stopped, end_rule, idle_s, trace)
             except ActionDropped as dropped:
                 self.require_replay(dropped, stopped, started + timeout_s, replayed=replayed)
                 self.await_reconnected(link, stopped, started + timeout_s)
@@ -1874,12 +1924,15 @@ class ThinSession:
         stopped: threading.Event,
         end_rule: EndRule,
         idle_s: float | None,
+        trace: PointerTrace | None,
     ) -> PointerEnd:
         with self.play_lock:
             if self.play is not None and not self.play.ended:
                 raise Refused("refused, another pointer action plays")
             capture = self.fit_pointer_view(link, wanted)
-            play = self.new_play(link, capture, instruction, uuid.uuid4().hex, end_rule, wanted, idle_s)
+            if trace is not None:
+                trace.capture(capture)
+            play = self.new_play(link, capture, instruction, uuid.uuid4().hex, end_rule, wanted, idle_s, trace)
             self.play = play
             play.begin()
         play.run(stopped, deadline)
@@ -1899,6 +1952,7 @@ class ThinSession:
         end_rule: EndRule,
         wanted: Rect,
         idle_s: float | None,
+        trace: PointerTrace | None,
     ) -> Play:
         return Play(
             link.connection,
@@ -1913,6 +1967,7 @@ class ThinSession:
             end_rule=end_rule,
             view=wanted,
             idle_s=idle_s,
+            trace=trace,
         )
 
     def fit_pointer_view(self, link: Link, wanted: Rect) -> Rect:

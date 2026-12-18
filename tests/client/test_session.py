@@ -516,6 +516,22 @@ def test_stop_cancels_the_active_action_discards_the_queue_and_keeps_the_session
     opened.stop()
 
 
+def test_each_pointer_step_traces_into_its_own_folder(fake_adapter, thin_factory, local_address, ready, tmp_path):
+    session = open_session(fake_adapter, local_address, trace_dir=tmp_path)
+    try:
+        session.pointer("Click Save", 1)
+        session.submit([Pointer("Click Open", 1, id="open")]).wait()
+    finally:
+        session.close()
+    thin = thin_factory.made[0]
+    assert [trace.directory for trace in thin.traces] == [tmp_path / "s1", tmp_path / "open"]
+
+
+def test_a_session_without_a_trace_folder_traces_nothing(opened, thin_factory):
+    opened.pointer("Click Save", 1)
+    assert thin_factory.made[0].traces == [None]
+
+
 def test_a_paused_session_plays_a_batch_only_after_resume(opened, thin_factory):
     thin = thin_factory.made[0]
     opened.pause("the user typing")
