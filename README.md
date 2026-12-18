@@ -145,13 +145,18 @@ with connect(MacAdapter(), ServerAddress("ws://127.0.0.1:8765/ws", None)) as ses
 
 Send `screenshot` to your planner, turn its answer into actions, and repeat. A failed step holds the batch at itself, so later steps never land in the wrong place.
 
+- A `Pointer` step returns a `PointerEnd`. It lists each press and scroll the model made as screen points. `Frame.pixel` turns a screen point into a pixel of a frame.
+- A `Pointer` step fails with `PointerFailed` and holds the batch when it times out, when the model says impossible, or when it ends with no press and no scroll. The error's `end` holds what the model did. Pass `needs_input=False` for a hover, which never presses.
+- A press outside the pointer's view fails the step before it reaches the screen.
+- `Pointer` takes `idle_s` to end a try that has not pressed or scrolled that many seconds after the model's first answer. `timeout_retries` plays again a try that timed out with no input. `idle_replays` plays again a try the model ended complete with no input. A try that pressed or scrolled never plays again.
+
 - Pick the adapter for your system: `MacAdapter` from `dexter_adapter_mac`, `WindowsAdapter` from `dexter_adapter_windows`, and `X11Adapter` or `WaylandAdapter` from `dexter_adapter_linux`. `WaylandAdapter` takes a store with `load`, `replace` and `clear` for the portal restore token.
 - For the hosted server, use `ServerAddress("https://api.steelmanlabs.com", key)`.
 - The hosted server ends a session after 300 seconds without activity. Call `session.keepalive()` when your planner thinks longer than that.
 - When the user moves the mouse during a step, the session ends with `UserTookControl`. When Dexter can no longer watch the user's mouse, it ends with `TakeoverLost`. Open a new session to go on.
 - Only one session holds the screen at a time. A second one raises `ScreenBusy`.
 - A missing system permission raises `PermissionMissing` with what is missing and how to grant it.
-- Every error the client raises is a `SessionError`, so `except SessionError` catches `ScreenBusy`, `PermissionMissing`, `KeyRefused`, `UserTookControl` and `TakeoverLost`.
+- Every error the client raises is a `SessionError`, so `except SessionError` catches `ScreenBusy`, `PermissionMissing`, `KeyRefused`, `UserTookControl`, `TakeoverLost` and `PointerFailed`.
 - One adapter instance serves one session at a time. `connect` drives it in order: it takes the screen lock, enters `permissions()`, then asks for `desktop()`, `capture()` and `watch_mouse()`. A custom caller that skips `permissions()` gets a `RuntimeError`.
 
 ## Development

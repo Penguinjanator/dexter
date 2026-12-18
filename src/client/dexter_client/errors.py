@@ -137,7 +137,7 @@ def pointer_outcome(end: PointerEnd, place: Callable[[ScreenPoint], str] = scree
     return f"{end.how.value} after {end.seconds:g} s{tries}, {pointer_input(end, place)}"
 
 
-class PointerFailed(Exception):
+class PointerFailed(SessionError):
 
     def __init__(self, end: PointerEnd) -> None:
         self.end = end
