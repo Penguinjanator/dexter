@@ -532,6 +532,12 @@ def test_a_session_without_a_trace_folder_traces_nothing(opened, thin_factory):
     assert thin_factory.made[0].traces == [None]
 
 
+def test_the_session_checks_key_names_with_its_desktop(opened):
+    opened.require_keys(["cmd", "a"])
+    with pytest.raises(ValueError, match="unknown key"):
+        opened.require_keys(["notakey"])
+
+
 def test_a_paused_session_plays_a_batch_only_after_resume(opened, thin_factory):
     thin = thin_factory.made[0]
     opened.pause("the user typing")

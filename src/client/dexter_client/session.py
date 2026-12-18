@@ -362,6 +362,12 @@ class DexterSession:
             return
         self.require_started().player.cancel(STOP_WITHIN_S)
 
+    def require_keys(self, keys: Sequence[str]) -> None:
+        self.require_live()
+        if self.desktop is None:
+            raise RuntimeError("the session has no desktop yet")
+        self.desktop.require_keys(keys)
+
     def pause(self, reason: str) -> None:
         self.require_started().player.pause(reason)
 

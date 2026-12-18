@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from dexter_client.actions import Action, Change, Controls, Pointer, Step, Wait
+from dexter_client.actions import Action, Change, Controls, Key, Pointer, Step, Wait
 from dexter_client.config import MAX_WAIT_S, PLAYER_POLL_S, UI_SETTLE_S
 from dexter_client.errors import BatchEnded, BatchHeld, PointerFailed, SessionBusy
 from dexter_client.events import (
@@ -173,6 +173,7 @@ class Player:
         given = [action.id for action in actions if action.id is not None]
         if len(given) != len(set(given)):
             raise ValueError("two actions of one batch have the same id")
+        self.require_known_keys(actions)
         with self.cond:
             if self.halt_error is not None:
                 raise self.halt_error
@@ -204,7 +205,13 @@ class Player:
     def is_busy(self) -> bool:
         return self.batch is not None and self.snapshot(self.batch).status in (BatchStatus.RUNNING, BatchStatus.HELD)
 
+    def require_known_keys(self, actions: Sequence[Action]) -> None:
+        for action in actions:
+            if isinstance(action, Key):
+                self.controls.desktop.require_keys(action.keys)
+
     def edit(self, batch: Batch, change: Change, *, stop: bool, keep_hold: bool = False) -> EditResult:
+        self.require_known_keys(change.set)
         with self.cond:
             if self.halt_error is not None:
                 raise self.halt_error

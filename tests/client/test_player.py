@@ -9,6 +9,7 @@ from dexter_client.actions import (
     Click,
     Controls,
     Drag,
+    Key,
     Pointer,
     Scroll,
     Step,
@@ -699,3 +700,25 @@ def test_a_step_result_counts_how_often_that_id_failed(thin, player):
         ("p", StepStatus.DONE, 2),
         ("s2", StepStatus.DONE, 0),
     ]
+
+
+def test_a_batch_with_an_unknown_key_is_refused_before_anything_plays(thin, player):
+    made, _ = player
+    with pytest.raises(ValueError, match="unknown key"):
+        made.submit([Type("a"), Key(["cmd", "notakey"])])
+    time.sleep(0.1)
+    assert typed(thin) == []
+    assert made.take_report(thin.state()).pending == ()
+
+
+def test_an_edit_with_an_unknown_key_changes_nothing(thin, player):
+    thin.ready()
+    thin.pointer_error = RuntimeError("no answer")
+    made, _ = player
+    batch = made.submit([Pointer("Click", 1), Type("later")])
+    waited(batch)
+    with pytest.raises(ValueError, match="unknown key"):
+        batch.edit(Change(set=(Key(["notakey"], id="k"),)))
+    assert batch.progress().status is BatchStatus.HELD
+    assert [step.id for step in batch.progress().pending] == ["s2"]
+    batch.edit(Change(), stop=True)
