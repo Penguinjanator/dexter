@@ -1,6 +1,6 @@
 ---
 name: dexter-gui-vla
-description: How to prompt the Dexter-1 VLA to plan, verify and execute mouse work. Use when a task needs computer use - clicking, draging, scrolling, typing, navigating nested menus. Use when high speed and reaction times are required. 
+description: How to prompt the Dexter-1 VLA to plan, verify and execute mouse work. Use when a task needs computer use - clicking, dragging, scrolling, typing, navigating nested menus. Use when high speed and reaction times are required. 
 ---
 
 # Plan and execute desktop actions with Dexter-1
@@ -19,7 +19,7 @@ Use Dexter-1 first for mouse work. Use raw `click`, `drag`, `move`, or `scroll` 
 
 ## Prompting
 
-Start each instruction with the action, such as `Click`, `Hold`, `Double-click`, `Right-click`, `Drag`, or `Scroll`. Name the target by its visible text in double quotes, followed by its kind and location. Write instructions without a final period.
+Start each instruction with the action, such as `Click`, `Hold`, `Double-click`, `Right-click`, `Drag`, or `Scroll`. Name the target by its visible text in double quotes, followed by its kind and location. Write instructions without a final period. Write `Click` for a left click and never `Left-click`.
 
 For example: `Click the "Apply" button in the "Filters" panel`.
 
