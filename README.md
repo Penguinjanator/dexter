@@ -149,8 +149,8 @@ Send `screenshot` to your planner, turn its answer into actions, and repeat. A f
 
 - A `Pointer` step returns a `PointerEnd`. It lists each press and scroll the model made as screen points. `Frame.pixel` turns a screen point into a pixel of a frame.
 - A `Pointer` step fails with `PointerFailed` and holds the batch when the model says impossible, when it ends with no press and no scroll, or when it times out with a button held. With `EndRule.STATUS`, every timeout fails. The error's `end` holds what the model did. Pass `needs_input=False` for a hover, which never presses.
-- A press outside the pointer's view fails the step before it reaches the screen.
-- `Pointer` takes `idle_s` to end a try that has not pressed or scrolled that many seconds after the model's first answer. `timeout_retries` plays again a try that timed out with no input. `idle_replays` plays again a try the model ended complete with no input. A try that pressed or scrolled never plays again.
+- A press outside the pointer's view fails the step before it reaches the screen. A button that is held releases first. Every pointer step, whatever ends it, releases a held button before it hands back.
+- `Pointer` takes `idle_s` to end a try that has not pressed or scrolled that many seconds after the model's first answer. `timeout_retries` plays again a try that timed out with no input. `idle_replays` plays again a try the model ended complete with no input. `timeout_s` bounds the whole call, all tries together, and a try gets what is left of it. A call never retries more than the larger of `timeout_retries` and `idle_replays`, and each kind stays within its own count. A try that pressed or scrolled never plays again.
 - `pointer_outcome(end, frame_place(frame))` describes a `PointerEnd` in words, with each press as a pixel of the frame your planner saw.
 - `session.pause(reason)` lets the playing step end and starts no other step until `session.resume(reason)`. Use it while the user types or answers a question. The report lists the paused reasons in `paused_for`.
 - `Wait(seconds, still_s=0.5)` ends early once the screen has changed and then stayed still for `still_s`.
