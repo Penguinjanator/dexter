@@ -66,7 +66,7 @@ from dexter_client.frame import Frame, ImageLimits, shown_size
 from dexter_client.permissions import Permission, PermissionMissing, Permissions, ensure_permissions
 from dexter_client.player import Batch
 from dexter_client.session import CloseResult, DexterSession, SessionHolder, connect, open_session
-from vla_client.screen import ScreenPoint, WindowInfo
+from vla_client.screen import MouseButton, ScreenPoint, WindowInfo
 from vla_client.session import (
     ApiError,
     EndRule,
@@ -160,6 +160,7 @@ __all__ = [
     "LinkLoss",
     "ModelInfo",
     "ModelState",
+    "MouseButton",
     "Phase",
     "ProbeOutcome",
     "Rect",
