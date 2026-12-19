@@ -193,6 +193,10 @@ def move_input(layout: Layout, point: ScreenPoint, flags: int = 0) -> win32.INPU
     return mouse_input(MOVE_FLAGS | flags, *layout.absolute(point))
 
 
+class WheelSettingUnsupported(RuntimeError):
+    pass
+
+
 def wheel_input(ticks: int, lines_per_click: int) -> win32.INPUT:
     clicks = ticks * SCROLL_PX_PER_NOTCH / (lines_per_click * CHROME_PX_PER_LINE)
     return mouse_input(win32.MOUSEEVENTF_WHEEL, data=round(clicks * win32.WHEEL_DELTA))
@@ -202,8 +206,11 @@ def wheel_lines() -> int:
     lines = ctypes.c_uint()
     if not win32.user32.SystemParametersInfoW(win32.SPI_GETWHEELSCROLLLINES, 0, ctypes.byref(lines), 0):
         raise win32.last_error("SystemParametersInfoW")
-    if lines.value == 0 or lines.value == win32.WHEEL_PAGESCROLL:
-        return win32.DEFAULT_WHEEL_LINES
+    if lines.value in (0, win32.WHEEL_PAGESCROLL):
+        raise WheelSettingUnsupported(
+            "Windows must scroll a number of lines per wheel notch. Open Settings, Bluetooth & devices, Mouse, "
+            "and choose to scroll multiple lines at a time"
+        )
     return lines.value
 
 

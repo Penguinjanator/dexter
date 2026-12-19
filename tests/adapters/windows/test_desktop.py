@@ -129,6 +129,17 @@ def test_a_failed_wheel_setting_read_is_an_error_not_a_guess(monkeypatch):
         desktop_module.wheel_lines()
 
 
+@pytest.mark.parametrize("setting", [0, win32.WHEEL_PAGESCROLL], ids=["no lines", "one screen"])
+def test_a_wheel_setting_that_counts_no_lines_is_refused(monkeypatch, setting):
+    def read_setting(_action, _parameter, lines, _flags) -> int:
+        lines._obj.value = setting
+        return 1
+
+    monkeypatch.setattr(win32.user32, "SystemParametersInfoW", read_setting)
+    with pytest.raises(desktop_module.WheelSettingUnsupported, match="scroll multiple lines at a time"):
+        desktop_module.wheel_lines()
+
+
 class FakeKeyboard:
     def __init__(self) -> None:
         self.released = 0
