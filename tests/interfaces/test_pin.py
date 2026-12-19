@@ -46,6 +46,7 @@ def tls_server(tmp_path):
     cert_file, key_file, pin = make_certificate(tmp_path)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(cert_file, key_file)
+    context.num_tickets = 0
     with serve(lambda ws: ws.send(b"hello"), "127.0.0.1", 0, ssl=context) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         yield f"wss://127.0.0.1:{server.socket.getsockname()[1]}", pin
