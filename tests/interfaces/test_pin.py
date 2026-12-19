@@ -11,7 +11,7 @@ from cryptography.x509.oid import NameOID
 from websockets.sync.client import connect
 from websockets.sync.server import serve
 
-from vla_client.session import ApiError, PinMismatch, SessionView, pinned_connect_options
+from vla_client.session import ApiError, PinMismatch, SessionView, tls_connect_options
 
 SESSION = {"id": "s1", "status": "open", "model": "m", "queue_position": None}
 PIN = "a" * 64
@@ -46,7 +46,6 @@ def tls_server(tmp_path):
     cert_file, key_file, pin = make_certificate(tmp_path)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(cert_file, key_file)
-    context.num_tickets = 0
     with serve(lambda ws: ws.send(b"hello"), "127.0.0.1", 0, ssl=context) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         yield f"wss://127.0.0.1:{server.socket.getsockname()[1]}", pin
@@ -55,24 +54,31 @@ def tls_server(tmp_path):
 
 def test_the_right_pin_connects(tls_server):
     url, pin = tls_server
-    with connect(url, **pinned_connect_options(url, pin)) as ws:
+    with connect(url, **tls_connect_options(url, pin)) as ws:
         assert b"hello" == ws.recv()
+        assert "TLSv1.2" == ws.socket.version()
 
 
 def test_a_wrong_pin_is_refused_with_both_fingerprints(tls_server):
     url, pin = tls_server
     with pytest.raises(PinMismatch) as refused:
-        connect(url, **pinned_connect_options(url, PIN))
+        connect(url, **tls_connect_options(url, PIN))
     assert f"expected SHA-256 {PIN}, received {pin}" in str(refused.value)
 
 
 def test_a_pin_needs_a_wss_address():
     with pytest.raises(ValueError, match="needs a wss:// address"):
-        pinned_connect_options("ws://pod/ws", PIN)
+        tls_connect_options("ws://pod/ws", PIN)
 
 
-def test_no_pin_adds_no_options():
-    assert {} == pinned_connect_options("wss://pod/ws", None)
+def test_without_a_pin_the_certificate_is_checked_and_tls_stays_at_1_2():
+    context = tls_connect_options("wss://pod/ws", None)["ssl"]
+    assert (ssl.CERT_REQUIRED, True) == (context.verify_mode, context.check_hostname)
+    assert ssl.TLSVersion.TLSv1_2 is context.maximum_version
+
+
+def test_a_plain_address_gets_no_tls_options():
+    assert {} == tls_connect_options("ws://pod/ws", None)
 
 
 def test_the_session_view_reads_the_pin():
