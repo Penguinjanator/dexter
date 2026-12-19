@@ -113,8 +113,8 @@ def test_a_double_click_is_one_batch_so_windows_times_it_as_a_double_click():
     assert sent.flags() == [MOVE, down, up, down, up]
 
 
-@pytest.mark.parametrize(("ticks", "lines", "data"), [(1, 3, 40), (-2, 3, -80), (3, 1, 360), (1, 6, 20)])
-def test_a_scroll_tick_is_one_line_like_a_macos_line_event(ticks, lines, data):
+@pytest.mark.parametrize(("ticks", "lines", "data"), [(1, 3, 144), (-2, 3, -288), (3, 1, 1296), (1, 6, 72)])
+def test_a_notch_moves_a_chrome_page_120_pixels_at_any_lines_per_click_setting(ticks, lines, data):
     sent = Recorded()
     pointer(sent, lines).scroll(ScreenPoint(10, 10), ticks)
     [[move, (_, flags, _, _, raw)]] = sent.batches

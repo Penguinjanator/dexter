@@ -12,6 +12,7 @@ from dexter_adapter_windows.keyboard import Keyboard
 from dexter_client.mouse import ButtonName, drag_path
 from vla_client.screen import CaptureLost, MouseCommand, ScreenPoint, WindowInfo, sizeable
 from vla_protocol import Rect
+from vla_protocol.config import SCROLL_PX_PER_NOTCH
 
 SHELL_WINDOW_CLASSES = frozenset({"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"})
 
@@ -178,6 +179,7 @@ def mouse_input(flags: int, dx: int = 0, dy: int = 0, data: int = 0) -> win32.IN
     return event
 
 
+CHROME_PX_PER_LINE = 100 / 3
 MOVE_FLAGS = win32.MOUSEEVENTF_MOVE | win32.MOUSEEVENTF_ABSOLUTE | win32.MOUSEEVENTF_VIRTUALDESK
 BUTTON_FLAGS = {
     ("left", True): win32.MOUSEEVENTF_LEFTDOWN,
@@ -191,8 +193,9 @@ def move_input(layout: Layout, point: ScreenPoint, flags: int = 0) -> win32.INPU
     return mouse_input(MOVE_FLAGS | flags, *layout.absolute(point))
 
 
-def wheel_input(ticks: int, lines_per_notch: int) -> win32.INPUT:
-    return mouse_input(win32.MOUSEEVENTF_WHEEL, data=round(ticks * win32.WHEEL_DELTA / lines_per_notch))
+def wheel_input(ticks: int, lines_per_click: int) -> win32.INPUT:
+    clicks = ticks * SCROLL_PX_PER_NOTCH / (lines_per_click * CHROME_PX_PER_LINE)
+    return mouse_input(win32.MOUSEEVENTF_WHEEL, data=round(clicks * win32.WHEEL_DELTA))
 
 
 def wheel_lines() -> int:
@@ -216,11 +219,11 @@ class Pointer:
         self,
         layout: Callable[[], Layout] = read_layout,
         send: Callable[[Sequence[win32.INPUT]], None] = win32.send_inputs,
-        lines_per_notch: Callable[[], int] = wheel_lines,
+        lines_per_click: Callable[[], int] = wheel_lines,
     ) -> None:
         self.layout = layout
         self.send = send
-        self.lines_per_notch = lines_per_notch
+        self.lines_per_click = lines_per_click
 
     def move(self, point: ScreenPoint) -> None:
         self.send([move_input(self.layout(), point)])
@@ -237,7 +240,7 @@ class Pointer:
         self.send(events)
 
     def scroll(self, point: ScreenPoint, ticks: int) -> None:
-        self.send([move_input(self.layout(), point), wheel_input(ticks, self.lines_per_notch())])
+        self.send([move_input(self.layout(), point), wheel_input(ticks, self.lines_per_click())])
 
     def position(self) -> ScreenPoint:
         return self.layout().to_point(*cursor_physical())
