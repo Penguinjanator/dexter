@@ -154,12 +154,14 @@ class PlayNumbers:
     button_threshold: float
     cursor_deadzone: float
     scroll_threshold: float
+    scroll_gain: float
 
     def to_map(self) -> dict:
         return {
             "button_threshold": self.button_threshold,
             "cursor_deadzone": self.cursor_deadzone,
             "scroll_threshold": self.scroll_threshold,
+            "scroll_gain": self.scroll_gain,
         }
 
     @classmethod
@@ -168,6 +170,7 @@ class PlayNumbers:
             "button_threshold",
             "cursor_deadzone",
             "scroll_threshold",
+            "scroll_gain",
         )
         return cls(*(read_float(raw, name) for name in names))
 
