@@ -25,6 +25,8 @@ from vla_client.config import (
     ANSWER_TIMEOUT_S,
     CONNECT_S,
     DETAIL_TEXT_CHARS,
+    DOUBLE_CLICK_PX,
+    DOUBLE_CLICK_S,
     DOUBLE_PRESS,
     HANDSHAKE_S,
     HTTP_KEY_REFUSED,
@@ -59,6 +61,8 @@ from vla_client.screen import (
     MouseIntent,
     MousePolicy,
     ScreenPoint,
+    apply_deadzone,
+    norm_to_screen,
     screen_to_norm,
     sizeable,
 )
@@ -494,6 +498,7 @@ class StepPlayer:
         require_step_model(config)
         self.end_rule = end_rule
         self.request_stride = config.image_schedule.request_stride
+        self.double_click_frames = round(DOUBLE_CLICK_S * config.control_hz)
         self.rect = rect
         self.view = view
         self.mouse = mouse
@@ -511,6 +516,8 @@ class StepPlayer:
         self.scrolls: list[WheelTurn] = []
         self.commanded: ScreenPoint | None = None
         self.holding = False
+        self.pressed_in: Step | None = None
+        self.must_end: Callable[[], bool] = lambda: False
         self.ending = False
 
     @property
@@ -531,17 +538,27 @@ class StepPlayer:
         missed = range(self.last_ticked_frame + 1, frame)
         self.last_ticked_frame = frame
         for missed_frame in missed:
+            if self.halted():
+                return
             intent = self.plan(missed_frame)
             if intent is not None and self.policy.has_input(intent):
-                self.execute(intent)
+                self.execute(intent, missed_frame)
             if self.released:
                 return
+        if self.halted():
+            return
         intent = self.plan(frame)
         if intent is not None:
-            self.execute(intent)
+            self.execute(intent, frame)
+
+    def halted(self) -> bool:
+        return not self.holding and self.must_end()
+
+    def step_at(self, frame: int) -> Step | None:
+        return next((step for step in self.steps if step.start <= frame < step.end), None)
 
     def plan(self, frame: int) -> MouseIntent | None:
-        step = next((step for step in self.steps if step.start <= frame < step.end), None)
+        step = self.step_at(frame)
         if step is None:
             return None
         row = frame - step.start
@@ -549,18 +566,42 @@ class StepPlayer:
         x, y = self.cursor.advance((x, y))
         return MouseIntent(x, y, left, right, scroll)
 
-    def execute(self, intent: MouseIntent) -> None:
+    def double_clicks(self, frame: int, released: frozenset[MouseButton]) -> bool:
+        step = self.step_at(frame)
+        if step is None or step is not self.pressed_in:
+            return False
+        first = self.presses[-1]
+        held = self.cursor.held
+        after = frame - step.start + 1
+        for x, y, left, right, _ in step.source.rows[after : after + self.double_click_frames]:
+            held = apply_deadzone(held, (x, y), self.cursor.deadzone)
+            pressed = {
+                button
+                for button, value in ((MouseButton.LEFT, left), (MouseButton.RIGHT, right))
+                if value > self.policy.play.button_threshold
+            }
+            if pressed:
+                at = norm_to_screen(*held, self.rect)
+                near = max(abs(at.x - first.point.x), abs(at.y - first.point.y)) <= DOUBLE_CLICK_PX
+                return near and pressed == released == {first.button}
+        return False
+
+    def execute(self, intent: MouseIntent, frame: int) -> None:
         left_was_down, right_was_down = self.policy.left_down, self.policy.right_down
         decision = self.policy.decide(intent, self.rect)
         command = decision.command
         if decision.released:
             command = replace(command, position=self.commanded_point())
         self.require_in_view_or_release(command)
-        if decision.released and self.end_rule is EndRule.RELEASE:
+        if decision.released and self.end_rule is EndRule.RELEASE and not self.double_clicks(
+            frame, decision.released
+        ):
             self.released = True
         self.mouse.apply(command)
         self.commanded = command.position
         self.holding = command.left_down or command.right_down
+        if (command.left_down and not left_was_down) or (command.right_down and not right_was_down):
+            self.pressed_in = self.step_at(frame)
         if command.left_down and not left_was_down:
             self.presses.append(Press(command.position, MouseButton.LEFT))
         if command.right_down and not right_was_down:
@@ -1362,9 +1403,13 @@ class Play:
         self.done.wait()
 
     def run_frames(self, stopped: threading.Event, deadline: float | None) -> None:
+        def stop_now() -> PointerHow | None:
+            return stop_of(stopped, active_deadline(deadline, self.idle_deadline(), acted=self.player.acted))
+
+        self.player.must_end = lambda: stop_now() is not None
         last = -1
         while not self.closing:
-            how = stop_of(stopped, active_deadline(deadline, self.idle_deadline(), acted=self.player.acted))
+            how = stop_now()
             if how is not None:
                 self.close(how)
                 return
