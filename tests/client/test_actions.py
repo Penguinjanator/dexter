@@ -40,7 +40,7 @@ def controls():
 def test_the_pointer_defaults_match_the_tool_contract():
     pointer = Pointer("Click Save", 7)
     assert pointer.timeout_s == DEFAULT_POINTER_TIMEOUT_S == 15.0
-    assert pointer.end is EndRule.RELEASE
+    assert pointer.end is None
     assert pointer.id is None
     assert Pointer("Click Save", Rect(0, 0, 10, 10), id="save").id == "save"
 
