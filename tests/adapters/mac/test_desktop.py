@@ -66,6 +66,34 @@ def test_click_posts_a_press_and_release_pair_for_each_count_with_its_click_stat
     assert not desktop.right_down
 
 
+def play_clicks(desktop, posted, *presses: tuple[ScreenPoint, bool, bool]) -> list[int]:
+    for at, left, right in presses:
+        desktop.apply(MouseCommand(at, left, right, 0))
+        desktop.apply(MouseCommand(at, False, False, 0))
+    edges = (LEFT_DOWN, LEFT_UP, RIGHT_DOWN, RIGHT_UP)
+    return [click_state_of(event) for event in posted.events if kind_of(event) in edges]
+
+
+def test_a_played_double_click_carries_the_click_count_an_app_reads(desktop, posted):
+    states = play_clicks(desktop, posted, (ScreenPoint(10, 20), True, False), (ScreenPoint(13, 20), True, False))
+    assert states == [1, 1, 2, 2]
+
+
+@pytest.mark.parametrize(
+    "second",
+    [(ScreenPoint(60, 20), True, False), (ScreenPoint(10, 20), False, True)],
+    ids=["elsewhere", "other-button"],
+)
+def test_a_played_press_elsewhere_or_of_the_other_button_is_a_new_click(desktop, posted, second):
+    assert play_clicks(desktop, posted, (ScreenPoint(10, 20), True, False), second) == [1, 1, 1, 1]
+
+
+def test_a_played_press_after_the_double_click_time_is_a_new_click(desktop, posted, monkeypatch):
+    monkeypatch.setattr(desktop_module, "DOUBLE_CLICK_S", -1.0)
+    press = (ScreenPoint(10, 20), True, False)
+    assert play_clicks(desktop, posted, press, press) == [1, 1, 1, 1]
+
+
 @pytest.mark.parametrize("count", [0, 4])
 def test_click_count_outside_the_range_is_refused_before_any_input(desktop, posted, count):
     with pytest.raises(ValueError, match="count must be between 1 and 3"):
