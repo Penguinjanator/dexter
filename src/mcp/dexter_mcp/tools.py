@@ -101,8 +101,8 @@ class StepSpec(BaseModel):
 
 class PointerSpec(StepSpec):
     tool: Literal["pointer"] = Field(
-        description="The VLA model plays one instruction. By default it ends at the first button release, the second one "
-        "for a double click, or at timeout_s."
+        description="The VLA model plays one instruction. By default it ends after one click, one double-click or one drag, "
+        "or when timeout_s runs out."
     )
     instruction: str
     view: int | Area | None = Field(
